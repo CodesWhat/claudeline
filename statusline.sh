@@ -393,7 +393,7 @@ resolve_auto_compact_window() {
         fi
     fi
 
-    if [ -z "$configured" ] && [ "$physical_window" -ge "$AUTO_COMPACT_NATIVE_1M_WINDOW" ] 2>/dev/null; then
+    if [ -z "$configured" ] && [ "$CC_AUTO_DEFAULT" = 1 ] && [ "$physical_window" -ge "$AUTO_COMPACT_NATIVE_1M_WINDOW" ] 2>/dev/null; then
         configured=$AUTO_COMPACT_AUTO_WINDOW
     fi
     REPLY=$configured
@@ -666,30 +666,42 @@ CONTEXT_WINDOW_SIZE=${CONTEXT_WINDOW_SIZE:-200000}
 # the literal string "0", so a zero would otherwise survive to divide-by-zero
 # below.
 [ "${CONTEXT_WINDOW_SIZE:-0}" -gt 0 ] 2>/dev/null || CONTEXT_WINDOW_SIZE=200000
-# Honor the auto-compact window Claude Code resolves: the CLAUDE_CODE_AUTO_COMPACT_WINDOW
-# env var, the `autoCompactWindow` settings key (per-model or top-level), or the
-# built-in auto default (~400K on 1M models). Claude Code caps whatever it resolves
-# at the physical window, so anything at or above the physical window leaves the
-# effective window alone.
+# Unversioned payloads retain the legacy settings-based fallback.
+CC_AUTO_DEFAULT=1
+CC_EFFECTIVE_PERCENT=0
+if [[ "$CC_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+    major=$((10#${BASH_REMATCH[1]}))
+    minor=$((10#${BASH_REMATCH[2]}))
+    patch=$((10#${BASH_REMATCH[3]}))
+    if ((major > 2 || (major == 2 && minor > 1))); then
+        CC_EFFECTIVE_PERCENT=1
+    elif ((major == 2 && minor == 1)); then
+        if ((patch < 334)); then CC_AUTO_DEFAULT=0; fi
+        if ((patch >= 336)); then CC_EFFECTIVE_PERCENT=1; fi
+    else
+        CC_AUTO_DEFAULT=0
+    fi
+fi
 EFFECTIVE_WINDOW=$CONTEXT_WINDOW_SIZE
 resolve_auto_compact_window "$PROJECT_DIR" "$CONTEXT_WINDOW_SIZE" "$MODEL_ID"
 if [ -n "$REPLY" ] && [ "$REPLY" -lt "$CONTEXT_WINDOW_SIZE" ]; then
     EFFECTIVE_WINDOW=$REPLY
 fi
-# The payload's used_percentage is Claude Code's own accounting. Builds from 2.1.336
-# measure it against the auto-compact window, but older builds and a window this
-# script resolves differently (an env override, a stale settings read) would leave it
-# relative to another denominator than the count under the bar. So when the effective
-# window is capped below the physical window, derive the percentage from the same
-# CURRENT_TOKENS/EFFECTIVE_WINDOW pair the count uses and the bar always tracks the
-# number shown. Otherwise prefer the payload percentage, and derive it when the
-# payload gives none. Guard against a zero denominator either way.
+# Since 2.1.336 the session percentage sees overrides and resume rules
+# that the local settings files cannot describe.
+SHOW_CONTEXT_PERCENT=0
 if ! is_sentinel_value "$CTX_USED_PCT" \
-    && [ "$EFFECTIVE_WINDOW" -ge "$CONTEXT_WINDOW_SIZE" ] 2>>"$STATUSLINE_DEBUG_LOG"; then
+    && { [ "$CC_EFFECTIVE_PERCENT" = 1 ] || [ "$EFFECTIVE_WINDOW" -ge "$CONTEXT_WINDOW_SIZE" ]; }; then
     round_decimal_to_int_or_default "$CTX_USED_PCT" 0 "context used percentage"
     PERCENT_USED=$REPLY
     [ "$PERCENT_USED" -lt 0 ] 2>>"$STATUSLINE_DEBUG_LOG" && PERCENT_USED=0
     [ "$PERCENT_USED" -gt 100 ] 2>>"$STATUSLINE_DEBUG_LOG" && PERCENT_USED=100
+    if [ "$CC_EFFECTIVE_PERCENT" = 1 ]; then
+        delta=$((CURRENT_TOKENS * 100 - PERCENT_USED * EFFECTIVE_WINDOW))
+        if ((delta > EFFECTIVE_WINDOW || delta < -EFFECTIVE_WINDOW)); then
+            SHOW_CONTEXT_PERCENT=1
+        fi
+    fi
 elif [ "$CURRENT_TOKENS" -gt 0 ] 2>>"$STATUSLINE_DEBUG_LOG" && [ "$EFFECTIVE_WINDOW" -gt 0 ] 2>>"$STATUSLINE_DEBUG_LOG"; then
     PERCENT_USED=$((CURRENT_TOKENS * 100 / EFFECTIVE_WINDOW))
     [ "$PERCENT_USED" -gt 100 ] && PERCENT_USED=100
@@ -765,6 +777,14 @@ if seg_on "$_SEG_BURST"; then
     BURST_INDICATOR=$REPLY
 fi
 
+# A saved Claude account can coexist with an unrelated active provider.
+can_use_account_spend() {
+    ! is_truthy_flag "${CLAUDE_CODE_USE_BEDROCK:-}" &&
+        ! is_truthy_flag "${CLAUDE_CODE_USE_VERTEX:-}" &&
+        ! is_truthy_flag "${CLAUDE_CODE_USE_FOUNDRY:-}" &&
+        [ -z "${ANTHROPIC_API_KEY:-}${ANTHROPIC_AUTH_TOKEN:-}${ANTHROPIC_BASE_URL:-}" ]
+}
+
 # Opt-in, default off: enterprise usage-based spend segment. Gated on both the
 # segment filter and CLAUDELINE_SPEND so a non-enterprise user pays zero
 # cost — no cache stat, no fork, nothing — unless they explicitly ask for it.
@@ -774,7 +794,7 @@ SPEND_INDICATOR=""
 if seg_on "$_SEG_SPEND" && ! is_sentinel_value "$SPEND_PCT" && is_decimal_value "$SPEND_PCT"; then
     format_spend_payload_indicator "$SPEND_PCT" "$SPEND_USED_USD" "$SPEND_LIMIT_USD"
     SPEND_INDICATOR=$REPLY
-elif seg_on "$_SEG_SPEND" && is_truthy_flag "${CLAUDELINE_SPEND:-}"; then
+elif seg_on "$_SEG_SPEND" && is_truthy_flag "${CLAUDELINE_SPEND:-}" && can_use_account_spend; then
     get_extra_usage_fields_nonblocking "$NOW"
     IFS=$'\x1f' read -r EU_IS_ENABLED EU_MONTHLY_LIMIT EU_USED_CREDITS EU_DECIMAL_PLACES \
         EU_CURRENCY EU_SPEND_LIMIT_REACHED EU_USER_DISABLED EU_DISABLED_REASON EU_UTILIZATION \
@@ -782,6 +802,9 @@ elif seg_on "$_SEG_SPEND" && is_truthy_flag "${CLAUDELINE_SPEND:-}"; then
     format_spend_indicator "$EU_IS_ENABLED" "$EU_MONTHLY_LIMIT" "$EU_USED_CREDITS" "$EU_DECIMAL_PLACES" \
         "$EU_CURRENCY" "$EU_SPEND_LIMIT_REACHED" "$EU_USER_DISABLED" "$EU_DISABLED_REASON" "$EU_UTILIZATION"
     SPEND_INDICATOR=$REPLY
+    if [ -n "$SPEND_INDICATOR" ] && [ "$EXTRA_USAGE_CACHE_IS_FRESH" = 0 ]; then
+        SPEND_INDICATOR+=" (stale)"
+    fi
 fi
 
 # Terminal width for responsive layout (drop low-priority segments to prevent wrapping)
@@ -1103,8 +1126,12 @@ printf '%b\n' "$(_build_responsive_line "$TERM_WIDTH" "$_L1_CONTEXT" "$_L1_GIT" 
 _L2_TOKENS=""
 if seg_on "$_SEG_TOKENS"; then
     CTX_CURRENT=$(format_number "$CURRENT_TOKENS")
-    CTX_THRESHOLD=$(format_number "$EFFECTIVE_WINDOW")
-    CTX_STATS="${CTX_CURRENT}/${CTX_THRESHOLD}"
+    if [ "$SHOW_CONTEXT_PERCENT" = 1 ]; then
+        CTX_STATS="$CTX_CURRENT · $PERCENT_USED%"
+    else
+        CTX_THRESHOLD=$(format_number "$EFFECTIVE_WINDOW")
+        CTX_STATS="$CTX_CURRENT/$CTX_THRESHOLD"
+    fi
     CTX_PADDED=$(printf "%13s" "$CTX_STATS")
     _L2_TOKENS="${DIM}${CTX_PADDED}${RESET}"
 fi

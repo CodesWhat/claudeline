@@ -270,6 +270,27 @@ read_claude_oauth_token() {
     parse_claude_oauth_credentials "$creds"
 }
 
+set_retry_deadline() {
+    local now=$1 line="" value="" epoch=""
+    while IFS= read -r line; do
+        case "$line" in
+            HTTP/*) value="" ;;
+            [Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:*)
+                value=${line#*:}
+                value=${value#"${value%%[![:space:]]*}"}
+                value=${value%"${value##*[![:space:]]}"}
+                ;;
+        esac
+    done <<< "$2"
+    if [[ "$value" =~ ^[0-9]{1,10}$ ]]; then
+        EXTRA_USAGE_RETRY_AT=$((now + 10#$value))
+    elif [[ "$value" =~ ^[A-Za-z]{3},\ [0-9]{2}\ [A-Za-z]{3}\ [0-9]{4}\ [0-9:]{8}\ GMT$ ]]; then
+        epoch=$(LC_ALL=C date -ju -f '%a, %d %b %Y %T GMT' "$value" +%s 2>/dev/null ||
+            LC_ALL=C date -u -d "$value" +%s 2>/dev/null) || return 0
+        if [[ "$epoch" =~ ^[0-9]+$ ]]; then EXTRA_USAGE_RETRY_AT=$epoch; fi
+    fi
+}
+
 # Fetch extra_usage from /api/oauth/usage and refresh the cache. Never called
 # on the render path directly — only from a background refresh, or
 # synchronously under STATUSLINE_REFRESH_BLOCKING for tests.
@@ -277,7 +298,7 @@ refresh_extra_usage_cache_now() {
     local now=$1
     local lock_dir=${2:-}
     local lock_identity=${3:-}
-    local oauth_token="" escaped_token="" response_file="" http_status="" body="" fields=""
+    local oauth_token="" escaped_token="" response_file="" http_status="" body="" fields="" headers=""
 
     [ -n "${EXTRA_USAGE_CACHE:-}" ] || return 1
     EXTRA_USAGE_RESPONSE_FILE=""
@@ -297,12 +318,12 @@ refresh_extra_usage_cache_now() {
 
     # The bearer token goes through --config on stdin, not -H on argv, so it
     # never shows up in `ps`. The other headers are not sensitive.
-    if ! http_status=$(printf 'header = "Authorization: Bearer %s"\n' "$escaped_token" | \
+    if ! headers=$(printf 'header = "Authorization: Bearer %s"\n' "$escaped_token" | \
         curl -q -s --max-time 2 --config - \
             -H "Accept: application/json" \
             -H "anthropic-beta: oauth-2025-04-20" \
             -A "claude-code/claudeline" \
-            -o "$response_file" -w '%{http_code}' \
+            -o "$response_file" -w '%{http_code}' -D - \
             "https://api.anthropic.com/api/oauth/usage" 2>>"$STATUSLINE_DEBUG_LOG"); then
         debug_log "Failed to reach the extra usage endpoint"
         rm -f "$response_file"
@@ -310,7 +331,11 @@ refresh_extra_usage_cache_now() {
         return 1
     fi
 
+    http_status=${headers##*$'\n'}
     if [ "$http_status" != "200" ]; then
+        case "$http_status" in
+            429|503) set_retry_deadline "$now" "$headers" ;;
+        esac
         debug_log "Extra usage endpoint returned HTTP ${http_status:-<empty>}"
         rm -f "$response_file"
         EXTRA_USAGE_RESPONSE_FILE=""
@@ -387,10 +412,6 @@ write_extra_usage_cache() {
     fi
 }
 
-# Read the extra-usage cache. Sets EXTRA_USAGE_CACHE_FIELDS to the raw
-# \x1f-delimited field string (possibly stale) and EXTRA_USAGE_CACHE_IS_FRESH
-# to 1 when it is within max_age. Returns 1 on a missing or malformed record;
-# a complete stale record still returns 0.
 is_extra_usage_cache_record() {
     local cache_fields=$1
     local rest=$cache_fields separator_count=0
@@ -416,6 +437,10 @@ is_extra_usage_cache_record() {
     case "$utilization" in _|null) ;; *) is_decimal_value "$utilization" || return 1 ;; esac
 }
 
+# Read the extra-usage cache. Sets EXTRA_USAGE_CACHE_FIELDS to the raw
+# \x1f-delimited field string (possibly stale) and EXTRA_USAGE_CACHE_IS_FRESH
+# to 1 when it is within max_age. Returns 1 on a missing or malformed record;
+# allow one more TTL for background refresh before hiding stale data.
 read_extra_usage_cache() {
     local now=$1
     local max_age=${2:-600}
@@ -445,9 +470,10 @@ read_extra_usage_cache() {
         return 1
     fi
 
+    cache_age=$((now - 10#$cache_time))
+    ((cache_age >= 0 && cache_age <= 2 * max_age)) || return 1
     EXTRA_USAGE_CACHE_FIELDS=$cache_fields
-    cache_age=$((now - cache_time))
-    [ "$cache_age" -ge 0 ] && [ "$cache_age" -le "$max_age" ] \
+    [ "$cache_age" -le "$max_age" ] \
         && EXTRA_USAGE_CACHE_IS_FRESH=1
     return 0
 }
@@ -455,18 +481,21 @@ read_extra_usage_cache() {
 extra_usage_retry_is_active() {
     local now=$1
     local retry_path="${EXTRA_USAGE_CACHE}.retry"
-    local failed_at="" retry_delay=${EXTRA_USAGE_RETRY_DELAY:-60} age=0
+    local failed_at="" retry_at="" retry_delay=${EXTRA_USAGE_RETRY_DELAY:-60} age=0
 
     [[ "$retry_delay" =~ ^[0-9]+$ ]] || retry_delay=60
     [ "$retry_delay" -ge 1 ] || retry_delay=1
     [ "$retry_delay" -le 300 ] || retry_delay=300
     [ -f "$retry_path" ] || return 1
-    IFS= read -r failed_at < "$retry_path" || failed_at=""
+    read -r failed_at retry_at < "$retry_path" || failed_at=""
     if ! [[ "$failed_at" =~ ^[0-9]+$ ]]; then
         return 1
     fi
 
-    age=$((now - failed_at))
+    age=$((now - 10#$failed_at))
+    if [[ "$retry_at" =~ ^[0-9]{1,11}$ ]] && ((age >= 0 && now < 10#$retry_at)); then
+        return 0
+    fi
     if [ "$age" -ge 0 ] && [ "$age" -lt "$retry_delay" ]; then
         return 0
     fi
@@ -486,7 +515,7 @@ record_extra_usage_retry() {
         staging_pattern="$lock_dir/$lock_identity/retry.XXXXXX"
     fi
     retry_tmp=$(mktemp "$staging_pattern" 2>>"$STATUSLINE_DEBUG_LOG") || return 1
-    if ! printf '%s\n' "$now" > "$retry_tmp" 2>>"$STATUSLINE_DEBUG_LOG"; then
+    if ! printf '%s\n' "$now${EXTRA_USAGE_RETRY_AT:+ $EXTRA_USAGE_RETRY_AT}" > "$retry_tmp" 2>>"$STATUSLINE_DEBUG_LOG"; then
         rm -f "$retry_tmp"
         return 1
     fi
@@ -533,6 +562,7 @@ cleanup_extra_usage_worker() {
 start_extra_usage_refresh() {
     local now=${1:-${NOW:-$(date +%s)}}
     local lock_identity=""
+    local EXTRA_USAGE_RETRY_AT=""
 
     # Hard kill switch, independent of the CLAUDELINE_SPEND opt-in. Inline and
     # self-contained rather than a call to is_truthy_flag (which lives in
@@ -541,10 +571,15 @@ start_extra_usage_refresh() {
         1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) return 0 ;;
     esac
 
+    [ -z "${CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:-}" ] || return 0
     [ -n "${EXTRA_USAGE_LOCK:-}" ] || return 0
     extra_usage_retry_is_active "$now" && return 0
     try_lock_dir "$EXTRA_USAGE_LOCK" || return 0
     lock_identity=$REPLY
+    if extra_usage_retry_is_active "$now"; then
+        release_lock_dir "$EXTRA_USAGE_LOCK" "$lock_identity" || true
+        return 0
+    fi
 
     case "${STATUSLINE_REFRESH_BLOCKING:-}" in
         1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn])
@@ -588,7 +623,9 @@ get_extra_usage_fields_nonblocking() {
 
     case "${STATUSLINE_REFRESH_BLOCKING:-}" in
         1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn])
-            read_extra_usage_cache "$now" "${EXTRA_USAGE_TTL:-600}" && EXTRA_USAGE_FIELDS=$EXTRA_USAGE_CACHE_FIELDS
+            if read_extra_usage_cache "$now" "${EXTRA_USAGE_TTL:-600}"; then
+                EXTRA_USAGE_FIELDS=$EXTRA_USAGE_CACHE_FIELDS
+            fi
             ;;
     esac
 }

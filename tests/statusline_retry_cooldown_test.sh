@@ -10,7 +10,7 @@ debug_log() { :; }
 CACHE_DIR="$tmpdir/cache"
 EXTRA_USAGE_CACHE="$CACHE_DIR/.extra-usage-cache"
 EXTRA_USAGE_LOCK="$CACHE_DIR/.extra-usage-fetch.lock"
-EXTRA_USAGE_TTL=10
+EXTRA_USAGE_TTL=30
 EXTRA_USAGE_RETRY_DELAY=60
 STATUSLINE_REFRESH_BLOCKING=1
 CLAUDE_CONFIG_DIR="$tmpdir/profile"
@@ -34,6 +34,11 @@ if [ "${FETCH_MODE:-fail}" = fail ]; then
     exit 7
 fi
 
+if [ "$FETCH_MODE" = limited ]; then
+    printf 'HTTP/1.1 200 Connection established\r\nRetry-After: 9999\r\n\r\n'
+    printf 'HTTP/2 %s\r\nretry-after: %s\r\n\r\n%s' "$STATUS" "$WAIT" "$STATUS"
+    exit 0
+fi
 out=""
 previous=""
 for arg in "$@"; do
@@ -72,7 +77,7 @@ attempt_count() {
 }
 
 stale_fields=$(printf 'true\x1f250000\x1f167500.0\x1f2\x1fUSD\x1ffalse\x1ffalse\x1fnull\x1f67')
-write_extra_usage_cache 100 "$stale_fields"
+write_extra_usage_cache 969 "$stale_fields"
 
 FETCH_MODE=fail get_extra_usage_fields_nonblocking 1000
 assert_eq "$stale_fields" "$EXTRA_USAGE_FIELDS" "failed refresh keeps serving stale spend data"
@@ -93,7 +98,18 @@ assert_eq 2 "$(attempt_count)" "cooldown expiry allows one new refresh"
     exit 1
 }
 
-FETCH_MODE=fail get_extra_usage_fields_nonblocking 1071
+FETCH_MODE=fail get_extra_usage_fields_nonblocking 1091
 assert_eq 3 "$(attempt_count)" "a later stale render can refresh immediately after success"
+
+FETCH_MODE=limited STATUS=429 WAIT=900 get_extra_usage_fields_nonblocking 1200
+assert_eq "" "$EXTRA_USAGE_FIELDS" "expired data stays hidden during refresh failure"
+extra_usage_retry_is_active 2099 || { echo "server delay ignored"; exit 1; }
+if extra_usage_retry_is_active 2100; then exit 1; fi
+FETCH_MODE=limited STATUS=503 WAIT='Thu, 01 Jan 1970 01:00:00 GMT' get_extra_usage_fields_nonblocking 2100
+extra_usage_retry_is_active 3599
+if extra_usage_retry_is_active 3600; then exit 1; fi
+FETCH_MODE=limited STATUS=429 WAIT=bogus get_extra_usage_fields_nonblocking 3600
+extra_usage_retry_is_active 3659
+if extra_usage_retry_is_active 3660; then exit 1; fi
 
 printf 'ok\n'

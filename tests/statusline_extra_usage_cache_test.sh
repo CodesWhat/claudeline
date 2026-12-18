@@ -42,12 +42,10 @@ read_extra_usage_cache 1000700 600
 assert_eq "$fields" "$EXTRA_USAGE_CACHE_FIELDS" "read_extra_usage_cache still returns a stale value"
 assert_eq 0 "$EXTRA_USAGE_CACHE_IS_FRESH" "read_extra_usage_cache reports stale past the TTL"
 
-# A future timestamp can still serve its complete record as stale, but must
-# never suppress refresh work by claiming freshness.
+read_extra_usage_cache 1001200 600
+if read_extra_usage_cache 1001201 600; then echo "expired record served"; exit 1; fi
 write_extra_usage_cache 1000001 "$fields"
-read_extra_usage_cache 1000000 600
-assert_eq "$fields" "$EXTRA_USAGE_CACHE_FIELDS" "read_extra_usage_cache retains complete future-dated fields as stale"
-assert_eq 0 "$EXTRA_USAGE_CACHE_IS_FRESH" "read_extra_usage_cache rejects future freshness"
+if read_extra_usage_cache 1000000 600; then echo "future record served"; exit 1; fi
 
 assert_invalid_record() {
     local body=$1

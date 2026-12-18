@@ -119,11 +119,13 @@ assert_line 12 "claude-code/claudeline" "curl identifies this client"
 assert_line 13 "-o" "curl writes the body to a response file"
 assert_line 15 "-w" "curl emits only the HTTP status"
 assert_line 16 "%{http_code}" "curl uses the exact HTTP status formatter"
-assert_line 17 "https://api.anthropic.com/api/oauth/usage" "curl uses the exact usage endpoint"
+assert_line 17 "-D" "curl captures response headers"
+assert_line 18 "-" "curl keeps response headers in memory"
+assert_line 19 "https://api.anthropic.com/api/oauth/usage" "curl uses the exact usage endpoint"
 
 arg_count=$(wc -l < "$request_args" | tr -d ' ')
-[ "$arg_count" = 17 ] || {
-    printf 'FAIL: curl request arguments changed\nexpected: 17\nactual:   %s\n' "$arg_count" >&2
+[ "$arg_count" = 19 ] || {
+    printf 'FAIL: curl request arguments changed\nexpected: 19\nactual:   %s\n' "$arg_count" >&2
     exit 1
 }
 
@@ -190,5 +192,20 @@ unlimited_output=$(env -u CLAUDE_CONFIG_DIR CLAUDELINE_SPEND=1 CLAUDELINE_NO_NET
         "$unlimited_output" >&2
     exit 1
 }
+
+stale_output=$(env -u CLAUDE_CONFIG_DIR CLAUDELINE_SPEND=1 CLAUDELINE_NO_NETWORK=1 HOME="$unlimited_home" \
+    CLAUDELINE_CONF=/dev/null CLAUDELINE_SEGMENTS=spend NO_COLOR=1 NOW=1000601 \
+    bash "$repo_root/statusline.sh" <<< "$full_input")
+[ "$stale_output" = '💰 ∞ (stale)' ] || { echo "unmarked stale record: $stale_output"; exit 1; }
+
+for route in CLAUDE_CODE_USE_BEDROCK=1 CLAUDE_CODE_USE_VERTEX=1 CLAUDE_CODE_USE_FOUNDRY=1 ANTHROPIC_API_KEY=mock ANTHROPIC_AUTH_TOKEN=mock ANTHROPIC_BASE_URL=https://example.invalid; do
+    out=$(env -u CLAUDE_CONFIG_DIR "$route" HOME="$unlimited_home" CLAUDELINE_CONF=/dev/null \
+        CLAUDELINE_SPEND=1 CLAUDELINE_SEGMENTS=spend NOW=1000000 NO_COLOR=1 \
+        STATUSLINE_REFRESH_BLOCKING=1 bash "$repo_root/statusline.sh" <<< "$full_input")
+    [ -z "$out" ] || { echo "unexpected spend for $route: $out"; exit 1; }
+done
+rm -f "$fetch_marker"
+CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 STATUSLINE_REFRESH_BLOCKING=1 start_extra_usage_refresh 1001000
+[ ! -e "$fetch_marker" ] || { echo 'traffic preference ignored'; exit 1; }
 
 printf 'ok\n'

@@ -90,7 +90,7 @@ Available keys: `theme`, `segments`, `no_color`, `debug`, `debug_log`, `trend_wi
    }
    ```
 
-   `refreshInterval` re-runs the status line every 30 seconds, which keeps the duration and reset countdowns current while Claude Code is idle. The installer sets it for you and keeps a positive value you already have.
+   `refreshInterval` re-runs the status line every 30 seconds, which keeps the duration and reset countdowns current while Claude Code is idle. The installer sets it for you and keeps your existing numeric interval if it’s at least one second.
 
 3. Restart Claude Code
 
@@ -104,7 +104,7 @@ Available keys: `theme`, `segments`, `no_color`, `debug`, `debug_log`, `trend_wi
 <tr>
 <td align="center" width="33%">
 <h3>8-Tier Context Bar</h3>
-Uses the context-window percentage Claude Code reports, scaled to the model's window (200K, or 1M on extended-context models), with color gradient and emoji icons
+Tracks context usage against the session’s auto-compact window with eight colors and icons
 </td>
 <td align="center" width="33%">
 <h3>Smart Pace Indicator</h3>
@@ -215,7 +215,7 @@ On bar-display ticks, a dimmed countdown shows minutes until the 5-hour window r
 Two sources feed this segment, checked in this order:
 
 1. **Gateway spend limits, free and automatic.** Behind a Claude apps gateway, Claude Code puts `rate_limits.spend_limit` in the status line payload. When it's there, claudeline renders it with no opt-in, no credential read, no cache, and no network call. If the payload also carries `used_usd` and `limit_usd`, the dollar amounts follow the percentage, rounded to whole dollars (e.g. `💰 63% $314/$500`). Hide it with `CLAUDELINE_SEGMENTS` like any other segment.
-2. **Opt-in OAuth `extra_usage`.** When the payload has no spend limit, the segment falls back to the source described below.
+2. **Opt-in OAuth `extra_usage`.** When the payload has no spend limit, claudeline skips saved account data if the environment selects Bedrock, Vertex or Foundry, or sets `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL`.
 
 **The OAuth source is opt-in, off by default.** For enterprise usage-based seats — accounts with a monthly spend cap instead of (or alongside) the usual weekly/5-hour rate limits, where pace and burst have nothing to show. Renders as a bare percentage of the monthly cap used:
 
@@ -247,12 +247,12 @@ Both sources share the same icon, color scale, and 💀 behavior. Enable the OAu
 
 The hot path parses the Claude Code payload with one `jq` invocation, formats the display in Bash, and performs read-only Git probes only when the working directory is in a repository. Git probes disable optional index locks and untracked-file enumeration. Rate-limit data comes directly from the payload, so the default render makes zero network calls.
 
-The opt-in spend indicator reads its cache synchronously and refreshes stale data in the background. Failed refreshes enter a cooldown, so status-line renders don't repeatedly perform credential or network work. See [Privacy & Network Access](#privacy--network-access) for that one optional request.
+The opt-in spend indicator reads its cache synchronously and refreshes stale data in the background. After the cache expires, the reading shows `(stale)` for up to one more cache interval, then disappears. By default that’s ten minutes fresh and ten minutes stale. A failed refresh waits 60 seconds before retrying, or longer if a 429 or 503 response asks for it in `Retry-After`. See [Privacy & Network Access](#privacy--network-access) for that one optional request.
 
 <details>
 <summary><strong>Context bar tiers</strong></summary>
 
-The bar maps the context-window percentage to 8 color/emoji tiers. Normally that's the percentage Claude Code reports directly; when you cap the auto-compact window below the model's physical window, the bar is measured against that cap instead (Claude Code's own percentage is relative to the full physical window), so the bar and the token count below it always agree:
+The bar uses [Claude Code’s reported context percentage](https://code.claude.com/docs/en/statusline#context-window-fields) on 2.1.336 and later. The color and icon change at these thresholds.
 
 | Range | Color | Icon | Meaning |
 |-------|-------|------|---------|
@@ -265,12 +265,9 @@ The bar maps the context-window percentage to 8 color/emoji tiers. Normally that
 | 85-94% | Hot Pink | 🫠 | Past compact zone |
 | 95%+ | Magenta | 💀 | Near hard wall |
 
-The token count under the bar is measured against the effective window: the model's physical context size, or the auto-compact window when you cap it lower. Claudeline resolves that cap the same way Claude Code does, in this order:
+Claudeline estimates the window under the bar from `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, then per-model and top-level `autoCompactWindow` settings. The usual default on a 1M model is 400K starting with Claude Code 2.1.334. Earlier versions default to the full window. Without a version, claudeline assumes the 400K default on 1M models.
 
-1. The `CLAUDE_CODE_AUTO_COMPACT_WINDOW` env var.
-2. The `autoCompactWindow` settings key, which is what `/config` → **Auto-compact window size** writes. Settings are merged across scopes in Claude Code's order (user → project → `.claude/settings.local.json` → managed), so the narrowest-scoped file wins.
-
-Whichever is found is clamped to 100K–1M and then capped at the physical window. The `autoCompactWindow` setting is ignored when auto-compact is off (`autoCompactEnabled: false`, `DISABLE_AUTO_COMPACT`, or `DISABLE_COMPACT`); the env var applies either way, matching Claude Code. Claude Code also has server-driven per-model defaults that no status line can observe, so a window it picked on its own won't show up here.
+A launch flag or a resumed session can change the window without changing those files. If the reported percentage on 2.1.336+ differs from the estimate by more than one percentage point, you’ll see the count and percentage together, like `400K · 40%`. Older builds report usage against the physical window, so claudeline calculates the bar from the count when a smaller cap applies. It also uses the count when the percentage is missing.
 
 </details>
 
@@ -317,6 +314,7 @@ The fetch runs in a **non-blocking background subshell**, guarded by an ownershi
 |----------|--------|
 | `CLAUDELINE_SPEND=1` | Required to enable the spend fetch at all — off by default |
 | `CLAUDELINE_NO_NETWORK=1` | Disables the spend fetch even when `CLAUDELINE_SPEND=1` is set |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | Any nonempty value also disables the spend fetch. Eligible cached readings still expire normally |
 | `CLAUDELINE_DEBUG=1` | Enables private debug logging under the active Claude config profile |
 
 <hr>

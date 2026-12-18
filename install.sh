@@ -40,9 +40,9 @@ else
     # shellcheck disable=SC2088
     STATUSLINE_COMMAND="~/.claude/statusline.sh"
 fi
-STATUSLINE_SHA256="f3ba744b97c0cfede4e6774bd6aa4bf0030992db2da432770af3285fcc3ba1ce"
+STATUSLINE_SHA256="ce85de3467e136c617d07d97901ada8e395f1300a2db578a68fa7214bfc10e84"
 DISPLAY_LIB_SHA256="dee6b1bcffc61ca4a4ac6b4fd83f0863e9e6ef25a70f7c219c647fbd402ea557"
-USAGE_LIB_SHA256="4e71c349cce158c9fda218b8431efbcdaea6059121aef715d6447413841536d1"
+USAGE_LIB_SHA256="d7ae757e9b7752b0d99255d01adeedc065dae09874d2d9805800334d43bddecd"
 THEMES_LIB_SHA256="f21602fa7efc871559503d668ebf2df20de395e6560ca56beb918b6fb631c4c9"
 
 echo -e "${CYAN}${BOLD}"
@@ -299,7 +299,7 @@ prepare_settings_files() {
         if ! jq --argjson sl "$STATUSLINE_CONFIG" '
             (.statusLine | if type == "object" then .refreshInterval else null end) as $ri
             | .statusLine = ($sl
-                + (if ($ri | type) == "number" and $ri > 0 then {refreshInterval: $ri} else {} end))' \
+                + (if ($ri | type) == "number" and $ri >= 1 then {refreshInterval: $ri} else {} end))' \
             "$SETTINGS_TARGET_PATH" > "$SETTINGS_REPLACEMENT_TEMP"; then
             echo -e "${RED}✗ Existing settings.json is not valid JSON${NC}"
             return 1

@@ -151,4 +151,19 @@ total_zero=$(render_total 0 50000 total-zero)
 assert_eq '     50K/200K' "$(sed -n '2p' <<< "$total_zero")" \
     "current_usage sum is used when total_input_tokens is 0"
 
+render_version() {
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME="$tmpdir" CLAUDE_CONFIG_DIR="$tmpdir/profile" \
+        NO_COLOR=1 CLAUDELINE_SEGMENTS=context,tokens bash "$repo_root/statusline.sh" \
+        <<< "$(build_payload "$2" "$3" 1000000 | jq --arg v "$1" '.version=$v')"
+}
+for version in 2.1.336 2.1.352 2.2.0 3.0.0; do
+    out=$(render_version "$version" 40 400000)
+    [[ "$out" == *'████░░░░░░'*'400K · 40%'* ]] || { echo "wrong $version usage: $out"; exit 1; }
+done
+[[ $(render_version 2.1.336 0 400000) == *'░░░░░░░░░░'*'400K · 0%'* ]]
+[[ $(render_version 2.1.352 50 200000) == *'200K/400K'* ]]
+[[ $(render_version 2.1.333 40 400000) == *'400K/1.00M'* ]]
+[[ $(render_version 2.1.335 20 200000) == *'█████░░░░░'*'200K/400K'* ]]
+[[ $(render_version 2.1.352 _ 200000) == *'200K/400K'* ]]
+
 printf 'ok\n'

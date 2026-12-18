@@ -4,8 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.2.3] - 2026-12-18
+
 ### Fixed
-- The context count showed `X/1M` on 1M models even though Claude Code auto-compacts near 400K. The status line now follows Claude Code's resolution: the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` env var, then `modelSettings.<model-id>.autoCompactWindow`, then the top-level `autoCompactWindow`, and `auto` (or nothing set) means 400K on models with a native 1M window and the full window elsewhere. Values accept `k`/`M` suffixes like `400k` and `1M`
+- Claude Code could report 40% context usage while claudeline showed a full bar. On 2.1.336 and later the bar follows Claude Code’s percentage. The count shows that percentage when the local window estimate disagrees.
+- The window estimate now reads per-model settings and handles the 400K default introduced in 2.1.334.
+- Sessions using another provider could show spend from a saved Claude account. Claudeline now skips that fallback for explicit provider, API key, auth header and base URL settings.
+- Cached spend now shows `(stale)` after one cache interval and disappears after two. Refreshes respect `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` and longer `Retry-After` delays on 429 and 503 responses.
+- The installer resets refresh intervals below one second to the 30-second default.
 
 ## [2.2.2] - 2026-11-27
 

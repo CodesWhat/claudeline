@@ -200,4 +200,12 @@ printf '%s\n' '{"statusLine":{"command":"x","refreshInterval":0}}' > "$bad_home/
 run_install "$bad_home" "$bad_shim" "$bad_downloads"
 assert_eq "30" "$("$jq_bin" -r '.statusLine.refreshInterval' "$bad_home/.claude/settings.json")" "installer replaces a non-positive refreshInterval with the default"
 
+for interval in 0.5 1 -1 '"5"'; do
+    printf '{"statusLine":{"refreshInterval":%s}}\n' "$interval" > "$bad_home/.claude/settings.json"
+    run_install "$bad_home" "$bad_shim" "$bad_downloads"
+    expected=30
+    if [ "$interval" = 1 ]; then expected=1; fi
+    assert_eq "$expected" "$("$jq_bin" -r '.statusLine.refreshInterval' "$bad_home/.claude/settings.json")" "interval $interval"
+done
+
 printf 'ok\n'
