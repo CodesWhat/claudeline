@@ -808,7 +808,14 @@ elif seg_on "$_SEG_SPEND" && is_truthy_flag "${CLAUDELINE_SPEND:-}" && can_use_a
 fi
 
 # Terminal width for responsive layout (drop low-priority segments to prevent wrapping)
-TERM_WIDTH="${COLUMNS:-120}"
+# Claude Code pads the status line, so it must be this much narrower than COLUMNS or it gets cut.
+STATUSLINE_COLUMN_MARGIN=4
+TERM_WIDTH=120
+if [[ "${COLUMNS:-}" =~ ^[1-9][0-9]{0,4}$ ]]; then
+    TERM_WIDTH=$((COLUMNS - STATUSLINE_COLUMN_MARGIN))
+    # 0 means "unknown width" to _build_responsive_line, so stay positive.
+    if [ "$TERM_WIDTH" -lt 1 ]; then TERM_WIDTH=1; fi
+fi
 
 # Measure terminal cell width after stripping the SGR escapes emitted by themes.
 # This stays in Bash so responsive layout does not fork a helper for every trial.
@@ -1104,7 +1111,14 @@ _build_responsive_line() {
 }
 
 # Prepare line 1 segments in priority order (highest first, lowest dropped first)
-_L1_CONTEXT=""; seg_on "$_SEG_CONTEXT" && _L1_CONTEXT="${CTX_ICON} ${PROGRESS_BAR}"
+_L1_CONTEXT=""
+if seg_on "$_SEG_CONTEXT"; then
+    _L1_CONTEXT="${CTX_ICON} ${PROGRESS_BAR}"
+    _visible_len "$_L1_CONTEXT"
+    if [ "$REPLY" -gt "$TERM_WIDTH" ]; then
+        _L1_CONTEXT="${CTX_ICON} ${CTX_COLOR}${PERCENT_USED}%${RESET}"
+    fi
+fi
 _L1_GIT=""; seg_on "$_SEG_GIT" && _L1_GIT="$REPO_BRANCH"
 _L1_MODEL=""
 if seg_on "$_SEG_MODEL" && [ -n "$MODEL" ]; then
@@ -1133,6 +1147,8 @@ if seg_on "$_SEG_TOKENS"; then
         CTX_STATS="$CTX_CURRENT/$CTX_THRESHOLD"
     fi
     CTX_PADDED=$(printf "%13s" "$CTX_STATS")
+    _visible_len "$CTX_PADDED"
+    if [ "$REPLY" -gt "$TERM_WIDTH" ]; then CTX_PADDED=$CTX_STATS; fi
     _L2_TOKENS="${DIM}${CTX_PADDED}${RESET}"
 fi
 _L2_PACE=""; seg_on "$_SEG_PACE" && [ -n "$PACE_INDICATOR" ] && _L2_PACE="$PACE_INDICATOR"
