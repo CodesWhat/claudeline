@@ -2,33 +2,11 @@ pre-commit:
   parallel: true
   commands:
     shellcheck:
-      run: shellcheck -x -e SC2034 -S warning statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh
+      run: shellcheck -x -e SC2034 -S warning statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh install.sh uninstall.sh scripts/*.sh
     syntax-bash:
-      run: bash -n statusline.sh && bash -n lib/statusline_themes.sh && bash -n lib/statusline_display.sh && bash -n lib/statusline_usage.sh
+      run: for f in statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh install.sh uninstall.sh scripts/*.sh; do bash -n "$f" || exit 1; done
     sha256-check:
-      run: |
-        for pair in \
-          "statusline.sh:STATUSLINE_SHA256" \
-          "lib/statusline_themes.sh:THEMES_LIB_SHA256" \
-          "lib/statusline_display.sh:DISPLAY_LIB_SHA256" \
-          "lib/statusline_usage.sh:USAGE_LIB_SHA256"; do
-          file="${pair%%:*}"
-          var="${pair##*:}"
-          if [ ! -f "$file" ]; then
-            echo "missing shipped file: $file (drop it from lefthook.yml and install.sh)"
-            exit 1
-          fi
-          actual=$(shasum -a 256 "$file" | cut -d' ' -f1)
-          expected=$(grep "${var}=" install.sh | cut -d'"' -f2)
-          if [ -z "$expected" ]; then
-            echo "no $var in install.sh for $file"
-            exit 1
-          fi
-          if [ "$actual" != "$expected" ]; then
-            echo "SHA-256 mismatch: $file (update $var in install.sh)"
-            exit 1
-          fi
-        done
+      run: bash scripts/check-install-checksums.sh
 
 pre-push:
   commands:

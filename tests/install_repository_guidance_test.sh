@@ -67,7 +67,7 @@ grep -Fq 'On bar-display ticks, a dimmed countdown shows minutes until the 5-hou
 grep -Fq 'Raw-percent ticks omit the countdown.' README.md \
     || fail "burst guidance should describe the tested raw-percent phase"
 
-expected_uninstall='curl -fsSL https://raw.githubusercontent.com/scttbnsn/claudeline/main/uninstall.sh | bash'
+expected_uninstall='curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/uninstall.sh | bash'
 grep -Fxq "$expected_uninstall" README.md || fail "README should use the safe uninstall helper"
 grep -Fq 'The helper honors an exported `CLAUDE_CONFIG_DIR`' README.md \
     || fail "uninstall guidance should cover custom profiles"

@@ -4,9 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-24
+
 ### Fixed
 - Lines now stay four columns inside the terminal, so Claude Code doesn't cut them off with an ellipsis.
-- Very narrow terminals show a context percentage in place of the bar.
+- Very narrow terminals show a context percentage in place of the bar. Under about 12 columns that can still get clipped.
+- The installer and docs use the CodesWhat/claudeline URLs.
 
 ## [2.2.3] - 2026-12-18
 

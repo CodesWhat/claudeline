@@ -125,7 +125,7 @@ done
 assert_render 10 '✨ 0%' '1K/200K' "10 columns uses the compact context and unpadded tokens"
 
 for width in 1 2 3 4; do
-    render_lines "$width" "$tmpdir/tiny.txt"
+    assert_render "$width" '✨ 0%' '1K/200K' "$width columns still shows the top segments"
 done
 
 printf 'ok\n'

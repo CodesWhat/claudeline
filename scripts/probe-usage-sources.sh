@@ -182,7 +182,7 @@ escape_curl_config_value() {
     case "$value" in
         *$'\n'*|*$'\r'*) return 1 ;;
     esac
-    if printf '%s' "$value" | LC_ALL=C grep -q '[^[:print:]]'; then
+    if LC_ALL=C grep -q '[^[:print:]]' < <(printf '%s' "$value"); then
         return 1
     fi
     value=${value//\\/\\\\}
