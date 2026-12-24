@@ -5,17 +5,24 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verify dependencies
         run: |
+          bash --version
           jq --version
           git --version
           perl --version
@@ -28,15 +35,21 @@ jobs:
             brew install shellcheck
           fi
 
+      - name: Generate comma-decimal locale
+        if: runner.os == 'Linux'
+        run: sudo locale-gen de_DE.UTF-8
+
       - name: Lint shell scripts
-        run: shellcheck -x -e SC2034 -S warning statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh
+        run: shellcheck -x -e SC2034 -S warning statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh install.sh uninstall.sh scripts/*.sh
 
       - name: Syntax check shell scripts
         run: |
-          bash -n statusline.sh
-          bash -n lib/statusline_themes.sh
-          bash -n lib/statusline_display.sh
-          bash -n lib/statusline_usage.sh
+          for f in statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh install.sh uninstall.sh scripts/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Verify install checksums
+        run: bash scripts/check-install-checksums.sh
 
       - name: Run tests
         timeout-minutes: 5
