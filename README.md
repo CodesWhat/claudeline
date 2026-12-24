@@ -12,7 +12,7 @@
 
 ```
 💭 ███░░░░░░░  ·  claudeline/main  ·  Claude Opus 5.5  ·  🧠high
-  73.5K/1.00M  ·  ♨️→  ·  💥▃  ·  ⏱️ 45m
+    120K/400K  ·  ♨️→  ·  💥▃  ·  ⏱️ 45m
 ```
 
 <div align="center">
@@ -41,7 +41,7 @@
 **One command:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/scttbnsn/claudeline/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/install.sh | bash
 ```
 
 > **Tip:** Review the [install script](install.sh) before running. The installer verifies SHA-256 checksums of all downloaded files before installing them.
@@ -71,10 +71,10 @@ Available keys: `theme`, `segments`, `no_color`, `debug`, `debug_log`, `trend_wi
 1. Download the runtime files:
    ```bash
    mkdir -p ~/.claude/lib
-   curl -fsSL https://raw.githubusercontent.com/scttbnsn/claudeline/main/statusline.sh -o ~/.claude/statusline.sh
-   curl -fsSL https://raw.githubusercontent.com/scttbnsn/claudeline/main/lib/statusline_themes.sh -o ~/.claude/lib/statusline_themes.sh
-   curl -fsSL https://raw.githubusercontent.com/scttbnsn/claudeline/main/lib/statusline_display.sh -o ~/.claude/lib/statusline_display.sh
-   curl -fsSL https://raw.githubusercontent.com/scttbnsn/claudeline/main/lib/statusline_usage.sh -o ~/.claude/lib/statusline_usage.sh
+   curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/statusline.sh -o ~/.claude/statusline.sh
+   curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/lib/statusline_themes.sh -o ~/.claude/lib/statusline_themes.sh
+   curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/lib/statusline_display.sh -o ~/.claude/lib/statusline_display.sh
+   curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/lib/statusline_usage.sh -o ~/.claude/lib/statusline_usage.sh
    chmod 700 ~/.claude/statusline.sh
    ```
 
@@ -104,7 +104,7 @@ Available keys: `theme`, `segments`, `no_color`, `debug`, `debug_log`, `trend_wi
 <tr>
 <td align="center" width="33%">
 <h3>8-Tier Context Bar</h3>
-Tracks context usage against the session’s auto-compact window with eight colors and icons
+Tracks context usage against the session’s auto-compact window in eight tiers, each with its own icon and theme colors
 </td>
 <td align="center" width="33%">
 <h3>Smart Pace Indicator</h3>
@@ -126,7 +126,7 @@ Vibey (default), Dark, Light, Nord, and Gruvbox — plus NO_COLOR support
 </td>
 <td align="center" width="33%">
 <h3>Thinking Effort</h3>
-Shows the active thinking tier with five distinct states: <code>🌱low</code>, <code>💭med</code>, <code>🧠high</code>, <code>⚡xhi</code>, <code>🔥max</code>
+Shows the active thinking tier as <code>🌱low</code>, <code>💭med</code>, <code>🧠high</code>, <code>⚡xhi</code> or <code>🔥max</code>, and <code>💭think</code> when thinking is on without one of those levels
 </td>
 </tr>
 <tr>
@@ -223,7 +223,9 @@ Two sources feed this segment, checked in this order:
 💰 68%
 ```
 
-A null `monthly_limit` means unlimited, not zero — renders as `💰 ∞` since there's no percentage to show. A monthly budget is a different kind of signal than a 5-hour rate limit, so the percentage is colored using its own 11-tier scale — one color per 10%, eleven distinct colors ramping cyan through magenta to white-hot — rather than the burst indicator's scale, and appends 💀 once the spend limit is reached or usage hits 100% (e.g. `💰 103%💀`).
+A null `monthly_limit` means unlimited, not zero — renders as `💰 ∞` since there's no percentage to show. A monthly budget is a different kind of signal than a 5-hour rate limit, so the percentage is colored using its own 11-tier scale, one tier per 10%, rather than the burst indicator's scale, and appends 💀 once the spend limit is reached or usage hits 100% (e.g. `💰 103%💀`).
+
+Color names are for the default theme. Nord and Gruvbox reuse some colors across tiers.
 
 | Range | Color |
 |-------|-------|
@@ -252,7 +254,7 @@ The opt-in spend indicator reads its cache synchronously and refreshes stale dat
 <details>
 <summary><strong>Context bar tiers</strong></summary>
 
-The bar uses [Claude Code’s reported context percentage](https://code.claude.com/docs/en/statusline#context-window-fields) on 2.1.336 and later. The color and icon change at these thresholds.
+The bar uses [Claude Code’s reported context percentage](https://code.claude.com/docs/en/statusline#context-window-fields) on 2.1.336 and later. The tier changes at these thresholds. Color names are for the default theme; Nord and Gruvbox reuse some colors across tiers.
 
 | Range | Color | Icon | Meaning |
 |-------|-------|------|---------|
@@ -277,6 +279,7 @@ A launch flag or a resumed session can change the window without changing those 
 
 | Variable | Effect |
 |----------|--------|
+| `CLAUDELINE_CONF=/path` | Config file to read (default: `claudeline.conf` in `$CLAUDE_CONFIG_DIR`, or `~/.claude`) |
 | `CLAUDELINE_THEME=nord` | Theme: `vibey` (default), `dark`, `light`, `nord`, `gruvbox` |
 | `CLAUDELINE_SEGMENTS=context,git,pace` | Show only listed segments. Available: `context`, `spend`, `git`, `pace`, `burst`, `duration`, `tokens`, `effort`, `model`, `stale`, `cache` |
 | `NO_COLOR=1` | Disables all color output ([spec](https://no-color.org)) |
@@ -305,7 +308,7 @@ A launch flag or a resumed session can change the window without changing those 
 By default claudeline makes **zero network calls**. Opting into the [spend indicator](#spend-indicator) (`CLAUDELINE_SPEND=1`) adds **one optional API call** to `https://api.anthropic.com/api/oauth/usage` — a `GET` request with the credential plus required `Accept`, beta, and user-agent metadata, and no request body. Nothing else in claudeline touches the network.
 
 The OAuth token is read **read-only**, never refreshed or written back — a refresh response can rotate the refresh token, and a second writer racing Claude Code's own refresh could log you out:
-- **macOS:** the `Claude Code-credentials` entry in Keychain, via `security find-generic-password`
+- **macOS:** the `Claude Code-credentials` entry in Keychain, via `security find-generic-password`. With `CLAUDE_CONFIG_DIR` set, the name gets a `-<first 8 hex of its SHA-256>` suffix
 - **Fallback (all platforms):** `${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json`
 
 The fetch runs in a **non-blocking background subshell**, guarded by an ownership-aware lock directory so concurrent panes don't stampede the endpoint. It is skipped while the cached value is fresh (`EXTRA_USAGE_TTL`, default 600s), and failed refreshes use a short retry cooldown instead of retrying on every render.
@@ -325,17 +328,19 @@ The fetch runs in a **non-blocking background subshell**, guarded by an ownershi
 
 [![jq](https://img.shields.io/badge/jq-JSON_parsing-C9A227)](https://jqlang.github.io/jq/)
 [![git](https://img.shields.io/badge/git-branch_detection-F05032?logo=git&logoColor=white)](https://git-scm.com/)
-[![perl](https://img.shields.io/badge/perl-install_checksums-39457E?logo=perl&logoColor=white)](https://www.perl.org/)
-[![curl](https://img.shields.io/badge/curl-install-073551?logo=curl&logoColor=white)](https://curl.se/)
+[![perl](https://img.shields.io/badge/perl-install_%2B_spend-39457E?logo=perl&logoColor=white)](https://www.perl.org/)
+[![curl](https://img.shields.io/badge/curl-install_%2B_spend-073551?logo=curl&logoColor=white)](https://curl.se/)
 
 </div>
+
+The installer needs all four. After that, claudeline needs `jq` and `git`. The opt-in [spend indicator](#spend-indicator) also needs `curl`, plus `perl` for the Keychain read on macOS.
 
 <hr>
 
 <h2 align="center" id="uninstall">🗑 Uninstall</h2>
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/scttbnsn/claudeline/main/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/uninstall.sh | bash
 ```
 
 The helper honors an exported `CLAUDE_CONFIG_DIR`, preserves absolute or relative `settings.json` links, and leaves unrelated settings and cached history intact. Then restart Claude Code.
