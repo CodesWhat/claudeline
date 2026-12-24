@@ -34,7 +34,8 @@ assert_not_contains 'dirname "${BASH_SOURCE[0]}"' "statusline should not spawn d
 assert_contains 'NOW=${NOW:-${EPOCHSECONDS:-$(date +%s)}}' "statusline should prefer existing NOW or EPOCHSECONDS for the current timestamp"
 assert_not_contains 'NOW=$(date +%s)' "statusline should not unconditionally spawn date for the current timestamp"
 
-assert_contains 'TERM_WIDTH="${COLUMNS:-120}"' "statusline should use COLUMNS with a hardcoded terminal-width fallback"
+assert_contains 'TERM_WIDTH=$((COLUMNS - STATUSLINE_COLUMN_MARGIN))' "statusline should derive the terminal width from COLUMNS"
+assert_contains 'TERM_WIDTH=120' "statusline should keep a hardcoded terminal-width fallback"
 assert_not_contains 'tput cols' "statusline should not spawn tput to measure terminal width"
 
 printf 'ok\n'

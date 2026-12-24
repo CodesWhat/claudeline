@@ -36,16 +36,23 @@ exit 1
 SH
 chmod +x "$shim_dir/git"
 
+# A width of "unset" removes COLUMNS. A third argument of "color" leaves colors on.
 render_lines() {
     local width=$1
     local output_file=$2
+    local color_mode=${3:-plain}
+    local model=${4:-Claude Sonnet 4}
+    local env_args=(-u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_AUTOCOMPACT_PCT_OVERRIDE -u COLUMNS -u NO_COLOR)
 
-    cat <<'JSON' | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_AUTOCOMPACT_PCT_OVERRIDE \
+    [ "$color_mode" = color ] || env_args+=(NO_COLOR=1)
+    [ "$width" = unset ] || env_args+=("COLUMNS=$width")
+
+    cat <<JSON | env "${env_args[@]}" \
         CLAUDELINE_SEGMENTS="context,git,pace,burst,duration,tokens,effort,model,stale" \
-        PATH="$shim_dir:$PATH" HOME="$home_dir" NO_COLOR=1 NOW=1000000 COLUMNS="$width" \
+        PATH="$shim_dir:$PATH" HOME="$home_dir" NOW=1000000 \
         bash "$repo_root/statusline.sh" > "$output_file"
 {
-  "model": {"display_name": "Claude Sonnet 4"},
+  "model": {"display_name": "$model"},
   "workspace": {"current_dir": "/tmp/demo"},
   "cost": {
     "total_duration_ms": 300000
@@ -75,10 +82,50 @@ full_second_line=$(sed -n '2p' "$tmpdir/full-width.txt")
 assert_eq '✨ ░░░░░░░░░░  ·  demo  ·  Claude Sonnet 4  ·  🔥max' "$full_first_line" "full-width statusline renders all line-one segments"
 assert_eq '      1K/200K  ·  ⏱️ 5m' "$full_second_line" "full-width statusline renders all line-two segments"
 
-render_lines 45 "$tmpdir/narrow-width.txt"
-narrow_first_line=$(sed -n '1p' "$tmpdir/narrow-width.txt")
-narrow_second_line=$(sed -n '2p' "$tmpdir/narrow-width.txt")
-assert_eq '✨ ░░░░░░░░░░  ·  demo  ·  Claude Sonnet 4' "$narrow_first_line" "narrow statusline keeps context, git, and model while dropping the lower-priority effort segment"
-assert_eq '      1K/200K  ·  ⏱️ 5m' "$narrow_second_line" "narrow statusline still fits both line-two segments"
+assert_render() {
+    local width=$1 first=$2 second=$3 label=$4
+
+    render_lines "$width" "$tmpdir/render.txt"
+    assert_eq "$first" "$(sed -n '1p' "$tmpdir/render.txt")" "$label (line one)"
+    assert_eq "$second" "$(sed -n '2p' "$tmpdir/render.txt")" "$label (line two)"
+}
+
+with_model='✨ ░░░░░░░░░░  ·  demo  ·  Claude Sonnet 4'
+without_model='✨ ░░░░░░░░░░  ·  demo'
+both_line_two='      1K/200K  ·  ⏱️ 5m'
+
+# Lines stay four cells inside COLUMNS. The model line is exactly 42 cells.
+assert_render 46 "$with_model" "$both_line_two" "46 columns keeps context, git, and model"
+assert_render 45 "$without_model" "$both_line_two" "45 columns drops the model"
+assert_render 50 "$with_model" "$both_line_two" "50 columns drops effort, the full line exceeds 46"
+# The full line is exactly 52 cells.
+assert_render 56 "$full_first_line" "$both_line_two" "56 columns keeps effort"
+assert_render 55 "$with_model" "$both_line_two" "55 columns drops effort"
+
+esc=$'\033'
+for width in 46 45 10; do
+    render_lines "$width" "$tmpdir/plain.txt"
+    render_lines "$width" "$tmpdir/color.txt" color
+    if ! grep -q "$esc" "$tmpdir/color.txt"; then
+        printf 'FAIL: color render at %s columns has no escapes\n' "$width" >&2
+        exit 1
+    fi
+    assert_eq "$(cat "$tmpdir/plain.txt")" "$(sed "s/$esc\[[0-9;]*m//g" "$tmpdir/color.txt")" \
+        "colors do not change the chosen segments at $width columns"
+done
+
+# Unknown widths fall back to 120 with nothing subtracted: a 120-cell line still fits.
+long_model=$(printf '%093d' 0)
+for width in unset '' 0 abc; do
+    render_lines "$width" "$tmpdir/fallback.txt" plain "$long_model"
+    assert_eq "$without_model  ·  $long_model" "$(sed -n '1p' "$tmpdir/fallback.txt")" \
+        "COLUMNS='$width' uses the 120 fallback"
+done
+
+assert_render 10 '✨ 0%' '1K/200K' "10 columns uses the compact context and unpadded tokens"
+
+for width in 1 2 3 4; do
+    render_lines "$width" "$tmpdir/tiny.txt"
+done
 
 printf 'ok\n'
