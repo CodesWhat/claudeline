@@ -21,7 +21,8 @@ RESET=""
 source "$repo_root/lib/statusline_usage.sh"
 
 file_mtime() {
-    stat -f '%m' "$1" 2>/dev/null || stat -c '%Y' "$1"
+    # GNU first. GNU stat -f prints live disk usage for the file before it fails.
+    stat -c '%Y' "$1" 2>/dev/null || stat -f '%m' "$1"
 }
 
 printf '%s' '990,10' > "$USAGE_HISTORY"
