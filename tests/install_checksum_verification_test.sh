@@ -100,7 +100,7 @@ if "$bash_bin" "$installer" > "$tmpdir/install.out" 2> "$tmpdir/install.err"; th
     exit 1
 fi
 
-assert_file_contains "Checksum mismatch" "$tmpdir/install.out" "installer reports checksum verification failure"
+assert_file_contains "Checksum mismatch" "$tmpdir/install.err" "installer reports checksum verification failure"
 assert_file_contains "trusted-existing" "$HOME/.claude/lib/statusline_usage.sh" "installer leaves existing runtime files untouched after checksum failure"
 
 printf 'ok\n'

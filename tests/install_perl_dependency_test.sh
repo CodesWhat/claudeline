@@ -57,6 +57,6 @@ if "$bash_bin" "$repo_root/install.sh" > "$tmpdir/install.out" 2> "$tmpdir/insta
     exit 1
 fi
 
-assert_file_contains "perl" "$tmpdir/install.out" "installer reports perl as a missing dependency"
+assert_file_contains "perl" "$tmpdir/install.err" "installer reports perl as a missing dependency"
 
 printf 'ok\n'

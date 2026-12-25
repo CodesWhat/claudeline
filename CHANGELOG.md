@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.2.5] - 2026-12-24
+
+### Fixed
+- The installer prints its errors to stderr, so they still show when you redirect its output.
+- The installer and uninstaller skip color codes when their output is piped or `NO_COLOR` is set.
+
+### Changed
+- The README starts with what each segment means. The context bar has its own section.
+
 ## [2.2.4] - 2026-12-24
 
 ### Fixed

@@ -2,7 +2,7 @@
 
 Thanks for your interest in claudeline.
 
-## Development Setup
+## Development setup
 
 ```bash
 git clone https://github.com/CodesWhat/claudeline.git
@@ -11,7 +11,7 @@ cd claudeline
 
 Dependencies: `bash` (3.2+), `jq`, `git`, `perl` (5.14+).
 
-## Running Tests
+## Running tests
 
 ```bash
 for f in tests/*.sh; do bash "$f" || exit 1; done
@@ -20,10 +20,20 @@ for f in tests/*.sh; do bash "$f" || exit 1; done
 ## Linting
 
 ```bash
-shellcheck -x -e SC2034 -S warning statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh
+shellcheck -x -e SC2034 -S warning statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh install.sh uninstall.sh scripts/*.sh
 ```
 
-## Commit Style
+## Install checksums
+
+`install.sh` holds a SHA-256 hash for each file it downloads. If you change one of those files, update its hash and check it:
+
+```bash
+bash scripts/check-install-checksums.sh
+```
+
+CI runs the tests, the lint and this check on macOS and Linux. Changes to `main` go through a pull request.
+
+## Commit style
 
 Conventional Commits, no emoji: `<type>(scope): <description>`
 
