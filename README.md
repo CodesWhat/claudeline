@@ -2,56 +2,65 @@
 
 <h1>claudeline</h1>
 
-**A compact, informative status line for Claude Code with git, pace, and burst signals.**
+**A two-line status line for Claude Code: context, Git, weekly pace, 5-hour usage and spend.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Bash](https://img.shields.io/badge/bash-3.2+-4EAA25?logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-status_line-000?logo=anthropic&logoColor=white)](https://claude.ai/)
 
+<img src="docs/assets/claudeline-screenshot.png" alt="claudeline running in a terminal, with context, repo, model and thinking effort on line 1 and context size, weekly pace, 5-hour usage and session time on line 2" width="900">
+
 </div>
+
+- [What it shows](#what-it-shows)
+- [Quick start](#quick-start)
+- [Context bar](#context-bar)
+- [Smart pace indicator](#smart-pace-indicator)
+- [Burst indicator](#burst-indicator)
+- [Spend indicator](#spend-indicator)
+- [Performance](#performance)
+- [Configuration](#configuration)
+- [Privacy and network access](#privacy-and-network-access)
+- [Requirements](#requirements)
+- [Uninstall](#uninstall)
+
+## What it shows
 
 ```
 💭 ███░░░░░░░  ·  claudeline/main  ·  Claude Opus 5.5  ·  🧠high
     120K/400K  ·  ♨️→  ·  💥▃  ·  ⏱️ 45m
 ```
 
-<div align="center">
-<img src="docs/assets/claudeline-screenshot.png" alt="claudeline in action" width="900">
-</div>
+Each segment can be turned off by name with [`segments`](#configuration). When the terminal is too narrow, segments drop from the end of each line.
 
-<hr>
+| Segment | Line | Example | What it tells you |
+|---------|------|---------|-------------------|
+| `context` | 1 | `💭 ███░░░░░░░` | How full the session is against its auto-compact window. [Tiers](#context-bar) |
+| `git` | 1 | `claudeline/main*+↑1↓2$` | Repo and branch. `*` unstaged, `+` staged, `↑` ahead, `↓` behind, `$` stash present |
+| `model` | 1 | `Claude Opus 5.5` | Active model |
+| `effort` | 1 | `🧠high` | Thinking level: `🌱low`, `💭med`, `🧠high`, `⚡xhi` or `🔥max`. `💭think` when thinking is on without one of those levels |
+| `spend` | 1 | `💰 63%` | Share of a monthly spend limit used, when your account has one. [Details](#spend-indicator) |
+| `tokens` | 2 | `120K/400K` | Tokens in context and the auto-compact window |
+| `pace` | 2 | `♨️→` | Weekly usage against an even pace, and which way it's heading. [Details](#smart-pace-indicator) |
+| `burst` | 2 | `💥▃` | 5-hour rate limit used. [Details](#burst-indicator) |
+| `duration` | 2 | `⏱️ 45m` | Session time |
+| `stale` | 2 | `🆕 →2.1.340` | A different Claude Code version is installed than the one running. Restart to pick it up |
+| `cache` | 2 | `♻️ 4m` | Time left on the prompt cache. Yellow under two minutes, hidden once it expires |
 
-<h2 align="center">📑 Contents</h2>
-
-- [🚀 Quick Start](#quick-start)
-- [✨ Features](#features)
-- [📊 Smart Pace Indicator](#smart-pace-indicator)
-- [💥 Burst Indicator](#burst-indicator)
-- [💰 Spend Indicator](#spend-indicator)
-- [⚡ Performance](#performance)
-- [⚙️ Configuration](#configuration)
-- [🔒 Privacy & Network Access](#privacy--network-access)
-- [🔧 Requirements](#requirements)
-- [🗑 Uninstall](#uninstall)
-
-<hr>
-
-<h2 align="center" id="quick-start">🚀 Quick Start</h2>
-
-**One command:**
+## Quick start
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/install.sh | bash
 ```
 
-> **Tip:** Review the [install script](install.sh) before running. The installer verifies SHA-256 checksums of all downloaded files before installing them.
+You can read the [install script](install.sh) first. It checks the SHA-256 hash of every file it downloads before installing anything.
 
-Then restart Claude Code. That's it.
+Then restart Claude Code.
 
 <details>
 <summary>Optional: create a config file</summary>
 
-Create `~/.claude/claudeline.conf` to customize without env vars:
+Settings can live in `~/.claude/claudeline.conf`:
 
 ```bash
 # ~/.claude/claudeline.conf
@@ -90,75 +99,55 @@ Available keys: `theme`, `segments`, `no_color`, `debug`, `debug_log`, `trend_wi
    }
    ```
 
-   `refreshInterval` re-runs the status line every 30 seconds, which keeps the duration and reset countdowns current while Claude Code is idle. The installer sets it for you and keeps your existing numeric interval if it’s at least one second.
+   `refreshInterval` re-runs the status line every 30 seconds, which keeps the duration and reset countdowns current while Claude Code is idle. The installer sets it for you and keeps your existing numeric interval if it's at least one second.
 
 3. Restart Claude Code
 
 </details>
 
-<hr>
+## Context bar
 
-<h2 align="center" id="features">✨ Features</h2>
+The bar has eight tiers. It uses [Claude Code's reported context percentage](https://code.claude.com/docs/en/statusline#context-window-fields) on 2.1.336 and later. The tier changes at these thresholds. Color names are for the default theme. Nord and Gruvbox reuse some colors across tiers.
 
-<table>
-<tr>
-<td align="center" width="33%">
-<h3>8-Tier Context Bar</h3>
-Tracks context usage against the session’s auto-compact window in eight tiers, each with its own icon and theme colors
-</td>
-<td align="center" width="33%">
-<h3>Smart Pace Indicator</h3>
-Dual-signal weekly pace (burn rate + pressure) with 8-tier emoji scale and velocity-based trend arrows
-</td>
-<td align="center" width="33%">
-<h3>Burst Indicator</h3>
-8-level colored bar for 5-hour rate limit with reset countdown
-</td>
-</tr>
-<tr>
-<td align="center" width="33%">
-<h3>Git Integration</h3>
-Repo/branch with status indicators — unstaged, staged, ahead/behind, stash presence
-</td>
-<td align="center" width="33%">
-<h3>5 Built-in Themes</h3>
-Vibey (default), Dark, Light, Nord, and Gruvbox — plus NO_COLOR support
-</td>
-<td align="center" width="33%">
-<h3>Thinking Effort</h3>
-Shows the active thinking tier as <code>🌱low</code>, <code>💭med</code>, <code>🧠high</code>, <code>⚡xhi</code> or <code>🔥max</code>, and <code>💭think</code> when thinking is on without one of those levels
-</td>
-</tr>
-<tr>
-<td align="center" width="33%">
-<h3>Prompt-Cache Countdown</h3>
-Shows <code>♻️ 4m</code> while the prompt cache is warm, turning yellow under two minutes; hidden once it goes cold
-</td>
-<td></td>
-<td></td>
-</tr>
-</table>
+| Range | Color | Icon | Meaning |
+|-------|-------|------|---------|
+| 0-14% | Cyan | ✨ | Fresh |
+| 15-29% | Lime | 🌱 | Growing |
+| 30-49% | Yellow | 💭 | Thinking |
+| 50-64% | Orange | 🧠 | Working hard |
+| 65-74% | Coral | 🔥 | Hot |
+| 75-84% | Red | 💾 | Compact zone |
+| 85-94% | Hot pink | 🫠 | Past compact zone |
+| 95%+ | Magenta | 💀 | Near hard wall |
 
-<hr>
+<details>
+<summary>How the window size is worked out</summary>
 
-<h2 align="center" id="smart-pace-indicator">📊 Smart Pace Indicator</h2>
+claudeline estimates the window under the bar from `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, then per-model and top-level `autoCompactWindow` settings. The usual default on a 1M model is 400K starting with Claude Code 2.1.334. Earlier versions default to the full window. Without a version, claudeline assumes the 400K default on 1M models.
 
-Compares your actual weekly usage against where you *should* be based on time elapsed in the 7-day rolling window.
+A launch flag or a resumed session can change the window without changing those files. If the reported percentage on 2.1.336+ differs from the estimate by more than one percentage point, you'll see the count and percentage together, like `400K · 40%`. Older builds report usage against the physical window, so claudeline calculates the bar from the count when a smaller cap applies. It also uses the count when the percentage is missing.
 
-**The math:** Two signals, take the worse one:
-- **Burn rate** (velocity): `(pct / days_elapsed) × 7 / 100` — how fast you're going
-- **Pressure** (position): `days_remaining / budget_remaining_in_days` — remaining runway
+</details>
+
+## Smart pace indicator
+
+Compares your weekly usage with an even pace through the 7-day window.
+
+There are two signals, and the worse one wins.
+
+- **Burn rate** is how fast you're going: `(pct / days_elapsed) × 7 / 100`
+- **Pressure** is how thin the rest of the week's budget is: `days_remaining / budget_remaining_in_days`
 
 `effective = max(burn_rate, pressure)`
 
-Both signals agree on over/under pace (`> 1.0` = over, `< 1.0` = under), but pressure amplifies urgency when budget is thin. For example, at 91% on Monday 8pm with reset Thursday 1pm: burn rate is 1.48 (🥵) but pressure is 4.29 — you have 9% left for 2.7 days (🚨).
+Above 1.0 is over pace and below 1.0 is under. Pressure climbs faster when little budget is left. At 91% on Monday 8pm with a Thursday 1pm reset, burn rate is 1.48 (🥵) but pressure is 4.29 (🚨), because 9% has to last 2.7 days.
 
-Combined display: `👌→` (on pace, stable) or `🔥↑` (hot, getting hotter). At 100%, shows reset countdown: `🚨 -1.2d`.
+The emoji is the pace and the arrow is the trend, so `👌→` is on pace and stable, and `🔥↑` is hot and getting hotter. At 100% it shows the time until reset: `🚨 -1.2d`.
 
 <details>
 <summary><strong>Pace emoji tiers</strong></summary>
 
-| Effective Rate | Emoji | State |
+| Effective rate | Emoji | State |
 |-------|-------|-------|
 | < 0.3 | ❄️ | Way under pace |
 | 0.3-0.6 | 🧊 | Under pace |
@@ -174,7 +163,7 @@ Combined display: `👌→` (on pace, stable) or `🔥↑` (hot, getting hotter)
 <details>
 <summary><strong>Trend arrows</strong></summary>
 
-Tracks **usage% velocity** — how fast you're burning tokens compared to the sustainable rate (100% / 7 days ≈ 0.01%/min).
+The arrow compares how fast your usage is rising with the rate that would use exactly 100% in 7 days, about 0.01% a minute.
 
 | Velocity | Arrow | Meaning |
 |----------|-------|---------|
@@ -184,15 +173,13 @@ Tracks **usage% velocity** — how fast you're burning tokens compared to the su
 | 0.1-0.5x sustainable | ↘ | Cooling down |
 | < 0.1x sustainable | ↓ | Cooling fast |
 
-**History retention:** Last 15 min dense (every ~30s), 15min–24h sparse anchors (1 per 4h), older pruned.
+Usage samples are kept about every 30 seconds for the last 15 minutes, then one per 4 hours up to 24 hours. Older ones are deleted.
 
 </details>
 
-<hr>
+## Burst indicator
 
-<h2 align="center" id="burst-indicator">💥 Burst Indicator</h2>
-
-**💥 Burst** (5-hour rate limit) — colored bar mapped directly to API utilization %, only shown when > 0%. Alternates to raw percent (`💥25%`) on its own 10-tick rotation cycle. Raw-percent ticks omit the countdown.
+A colored bar for the 5-hour rate limit, shown once usage is above 0%. It alternates with the raw percent (`💥25%`), about 70 seconds of bar and then 30 seconds of percent. The raw percent has no countdown.
 
 | Range | Bar | Color |
 |-------|-----|-------|
@@ -206,24 +193,22 @@ Tracks **usage% velocity** — how fast you're burning tokens compared to the su
 | 88-99% | █ -90m | bright magenta + countdown |
 | 100%+ | 🤑 -45m | limit + countdown |
 
-On bar-display ticks, a dimmed countdown shows minutes until the 5-hour window resets whenever usage is 75%+ *or* the reset is under an hour away.
+While the bar is showing, a dimmed countdown gives the minutes until the 5-hour window resets once usage reaches 75% or the reset is under an hour away.
 
-<hr>
-
-<h2 align="center" id="spend-indicator">💰 Spend Indicator</h2>
+## Spend indicator
 
 Two sources feed this segment, checked in this order:
 
-1. **Gateway spend limits, free and automatic.** Behind a Claude apps gateway, Claude Code puts `rate_limits.spend_limit` in the status line payload. When it's there, claudeline renders it with no opt-in, no credential read, no cache, and no network call. If the payload also carries `used_usd` and `limit_usd`, the dollar amounts follow the percentage, rounded to whole dollars (e.g. `💰 63% $314/$500`). Hide it with `CLAUDELINE_SEGMENTS` like any other segment.
-2. **Opt-in OAuth `extra_usage`.** When the payload has no spend limit, claudeline skips saved account data if the environment selects Bedrock, Vertex or Foundry, or sets `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL`.
+1. **Gateway spend limits, automatic.** Behind a Claude apps gateway, Claude Code puts `rate_limits.spend_limit` in the status line payload. When it's there, claudeline renders it without reading a credential or using the network. If the payload also carries `used_usd` and `limit_usd`, the dollar amounts follow the percentage, rounded to whole dollars (e.g. `💰 63% $314/$500`). Hide it with `CLAUDELINE_SEGMENTS` like any other segment.
+2. **Opt-in OAuth `extra_usage`.** When the payload has no spend limit, claudeline can read the monthly limit from your Claude account. It skips that if the environment selects Bedrock, Vertex or Foundry, or sets `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL`.
 
-**The OAuth source is opt-in, off by default.** For enterprise usage-based seats — accounts with a monthly spend cap instead of (or alongside) the usual weekly/5-hour rate limits, where pace and burst have nothing to show. Renders as a bare percentage of the monthly cap used:
+**The OAuth source is off by default.** It's for enterprise usage-based seats, where a monthly spend cap replaces or sits beside the weekly and 5-hour limits. It shows the percentage of the monthly cap used:
 
 ```
 💰 68%
 ```
 
-A null `monthly_limit` means unlimited, not zero — renders as `💰 ∞` since there's no percentage to show. A monthly budget is a different kind of signal than a 5-hour rate limit, so the percentage is colored using its own 11-tier scale, one tier per 10%, rather than the burst indicator's scale, and appends 💀 once the spend limit is reached or usage hits 100% (e.g. `💰 103%💀`).
+An unlimited account (a null `monthly_limit`) shows `💰 ∞`. The percentage has its own color scale, one tier per 10%, and gets a 💀 once the spend limit is reached or usage hits 100% (e.g. `💰 103%💀`).
 
 Color names are for the default theme. Nord and Gruvbox reuse some colors across tiers.
 
@@ -241,41 +226,15 @@ Color names are for the default theme. Nord and Gruvbox reuse some colors across
 | 90-99% | magenta |
 | 100%+ | white-hot |
 
-Both sources share the same icon, color scale, and 💀 behavior. Enable the OAuth source with `CLAUDELINE_SPEND=1` or `spend=1` in `claudeline.conf`. Most accounts don't have `extra_usage` at all, which is why this stays off unless asked for. The leading icon defaults to 💰 and can be changed with `CLAUDELINE_SPEND_ICON` or `spend_icon` in `claudeline.conf`.
+Both sources share the same icon, color scale, and 💀 behavior. Enable the OAuth source with `CLAUDELINE_SPEND=1` or `spend=1` in `claudeline.conf`. It's off by default because most accounts don't have `extra_usage`. The leading icon defaults to 💰 and can be changed with `CLAUDELINE_SPEND_ICON` or `spend_icon` in `claudeline.conf`.
 
-<hr>
+## Performance
 
-<h2 align="center" id="performance">⚡ Performance</h2>
+Each render runs `jq` once on the Claude Code payload and formats the lines in Bash. Inside a repository it also makes read-only Git calls that skip untracked files and take no optional locks. Rate limits come from the payload, so a default render makes no network calls.
 
-The hot path parses the Claude Code payload with one `jq` invocation, formats the display in Bash, and performs read-only Git probes only when the working directory is in a repository. Git probes disable optional index locks and untracked-file enumeration. Rate-limit data comes directly from the payload, so the default render makes zero network calls.
+The opt-in spend indicator reads its cache synchronously and refreshes stale data in the background. After the cache expires, the reading shows `(stale)` for up to one more cache interval, then disappears. By default that's ten minutes fresh and ten minutes stale. A failed refresh waits 60 seconds before retrying, or longer if a 429 or 503 response asks for it in `Retry-After`. See [Privacy and network access](#privacy-and-network-access) for that one optional request.
 
-The opt-in spend indicator reads its cache synchronously and refreshes stale data in the background. After the cache expires, the reading shows `(stale)` for up to one more cache interval, then disappears. By default that’s ten minutes fresh and ten minutes stale. A failed refresh waits 60 seconds before retrying, or longer if a 429 or 503 response asks for it in `Retry-After`. See [Privacy & Network Access](#privacy--network-access) for that one optional request.
-
-<details>
-<summary><strong>Context bar tiers</strong></summary>
-
-The bar uses [Claude Code’s reported context percentage](https://code.claude.com/docs/en/statusline#context-window-fields) on 2.1.336 and later. The tier changes at these thresholds. Color names are for the default theme; Nord and Gruvbox reuse some colors across tiers.
-
-| Range | Color | Icon | Meaning |
-|-------|-------|------|---------|
-| 0-14% | Cyan | ✨ | Fresh |
-| 15-29% | Lime | 🌱 | Growing |
-| 30-49% | Yellow | 💭 | Thinking |
-| 50-64% | Orange | 🧠 | Working hard |
-| 65-74% | Coral | 🔥 | Hot |
-| 75-84% | Red | 💾 | Compact zone |
-| 85-94% | Hot Pink | 🫠 | Past compact zone |
-| 95%+ | Magenta | 💀 | Near hard wall |
-
-Claudeline estimates the window under the bar from `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, then per-model and top-level `autoCompactWindow` settings. The usual default on a 1M model is 400K starting with Claude Code 2.1.334. Earlier versions default to the full window. Without a version, claudeline assumes the 400K default on 1M models.
-
-A launch flag or a resumed session can change the window without changing those files. If the reported percentage on 2.1.336+ differs from the estimate by more than one percentage point, you’ll see the count and percentage together, like `400K · 40%`. Older builds report usage against the physical window, so claudeline calculates the bar from the count when a smaller cap applies. It also uses the count when the percentage is missing.
-
-</details>
-
-<hr>
-
-<h2 align="center" id="configuration">⚙️ Configuration</h2>
+## Configuration
 
 | Variable | Effect |
 |----------|--------|
@@ -289,7 +248,7 @@ A launch flag or a resumed session can change the window without changing those 
 | `TREND_HISTORY_MAX_AGE=86400` | Max age for trend history entries in seconds (default: 86400) |
 | `CLAUDELINE_SPEND=1` | Opt in to the OAuth `extra_usage` source of the [spend indicator](#spend-indicator) (default: off). Gateway spend limits in the payload show without it |
 | `CLAUDELINE_SPEND_ICON=🪙` | Leading icon for the spend indicator (default: `💰`) |
-| `CLAUDELINE_NO_NETWORK=1` | Hard kill switch — skips the spend fetch entirely, independent of `CLAUDELINE_SPEND` |
+| `CLAUDELINE_NO_NETWORK=1` | Never fetch spend, even with `CLAUDELINE_SPEND=1` |
 | `EXTRA_USAGE_TTL=600` | Spend cache TTL in seconds (default: 600) |
 
 **Local data stored** in `~/.claude-usage.d/` by default, or `$CLAUDE_CONFIG_DIR/.claude-usage.d/` for an explicit profile (created with `chmod 700`):
@@ -299,45 +258,31 @@ A launch flag or a resumed session can change the window without changing those 
 | `.usage-history` | Rolling 24h usage samples for trend arrows |
 | `.extra-usage-cache` | Cached spend segment fields (only written when `CLAUDELINE_SPEND=1`) |
 | `.extra-usage-cache.retry` | Short retry cooldown after a failed spend refresh |
-| `.extra-usage-fetch.lock` | Owned lock directory guarding the background spend refresh against concurrent panes |
+| `.extra-usage-fetch.lock` | Lock that keeps several panes from refreshing spend at once |
 
-<hr>
+## Privacy and network access
 
-<h2 align="center" id="privacy--network-access">🔒 Privacy & Network Access</h2>
+By default claudeline makes no network calls. Opting into the [spend indicator](#spend-indicator) (`CLAUDELINE_SPEND=1`) adds one API call to `https://api.anthropic.com/api/oauth/usage`. It's a `GET` with the credential, the `Accept`, beta and user-agent headers it needs, and no body. Nothing else in claudeline touches the network.
 
-By default claudeline makes **zero network calls**. Opting into the [spend indicator](#spend-indicator) (`CLAUDELINE_SPEND=1`) adds **one optional API call** to `https://api.anthropic.com/api/oauth/usage` — a `GET` request with the credential plus required `Accept`, beta, and user-agent metadata, and no request body. Nothing else in claudeline touches the network.
+claudeline reads the OAuth token and never refreshes it or writes it back. A refresh can rotate the token, and racing Claude Code's own refresh could log you out. It looks in:
 
-The OAuth token is read **read-only**, never refreshed or written back — a refresh response can rotate the refresh token, and a second writer racing Claude Code's own refresh could log you out:
 - **macOS:** the `Claude Code-credentials` entry in Keychain, via `security find-generic-password`. With `CLAUDE_CONFIG_DIR` set, the name gets a `-<first 8 hex of its SHA-256>` suffix
 - **Fallback (all platforms):** `${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json`
 
-The fetch runs in a **non-blocking background subshell**, guarded by an ownership-aware lock directory so concurrent panes don't stampede the endpoint. It is skipped while the cached value is fresh (`EXTRA_USAGE_TTL`, default 600s), and failed refreshes use a short retry cooldown instead of retrying on every render.
+The fetch runs in the background behind a lock, so several panes don't all call the endpoint. It's skipped while the cached value is fresh (`EXTRA_USAGE_TTL`, default 600s), and a failed refresh waits before it retries.
 
 | Variable | Effect |
 |----------|--------|
-| `CLAUDELINE_SPEND=1` | Required to enable the spend fetch at all — off by default |
+| `CLAUDELINE_SPEND=1` | Turns the spend fetch on (default: off) |
 | `CLAUDELINE_NO_NETWORK=1` | Disables the spend fetch even when `CLAUDELINE_SPEND=1` is set |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | Any nonempty value also disables the spend fetch. Eligible cached readings still expire normally |
 | `CLAUDELINE_DEBUG=1` | Enables private debug logging under the active Claude config profile |
 
-<hr>
+## Requirements
 
-<h2 align="center" id="requirements">🔧 Requirements</h2>
+The installer needs [`jq`](https://jqlang.github.io/jq/), `git`, `curl` and `perl`. After that, claudeline needs Bash 3.2 or later, `jq` and `git`. The opt-in [spend indicator](#spend-indicator) also needs `curl`, plus `perl` for the Keychain read on macOS.
 
-<div align="center">
-
-[![jq](https://img.shields.io/badge/jq-JSON_parsing-C9A227)](https://jqlang.github.io/jq/)
-[![git](https://img.shields.io/badge/git-branch_detection-F05032?logo=git&logoColor=white)](https://git-scm.com/)
-[![perl](https://img.shields.io/badge/perl-install_%2B_spend-39457E?logo=perl&logoColor=white)](https://www.perl.org/)
-[![curl](https://img.shields.io/badge/curl-install_%2B_spend-073551?logo=curl&logoColor=white)](https://curl.se/)
-
-</div>
-
-The installer needs all four. After that, claudeline needs `jq` and `git`. The opt-in [spend indicator](#spend-indicator) also needs `curl`, plus `perl` for the Keychain read on macOS.
-
-<hr>
-
-<h2 align="center" id="uninstall">🗑 Uninstall</h2>
+## Uninstall
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/uninstall.sh | bash
@@ -345,10 +290,6 @@ curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/uninstall
 
 The helper honors an exported `CLAUDE_CONFIG_DIR`, preserves absolute or relative `settings.json` links, and leaves unrelated settings and cached history intact. Then restart Claude Code.
 
----
+## License
 
-<div align="center">
-
-**[MIT License](LICENSE)**
-
-</div>
+[MIT](LICENSE)

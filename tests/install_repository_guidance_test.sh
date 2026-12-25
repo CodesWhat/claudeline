@@ -11,7 +11,9 @@ fail() {
 
 git check-ignore -q .claude/ || fail ".gitignore should ignore the complete .claude directory"
 
-expected_lint='shellcheck -x -e SC2034 -S warning statusline.sh lib/statusline_themes.sh lib/statusline_display.sh lib/statusline_usage.sh'
+expected_lint=$(sed -n 's/^ *run: \(shellcheck .*\)$/\1/p' .github/workflows/ci.yml)
+[ -n "$expected_lint" ] || fail "CI should run shellcheck"
+grep -Fq "run: $expected_lint" lefthook.yml || fail "lefthook lint command should match CI"
 grep -Fxq "$expected_lint" CONTRIBUTING.md || fail "documented lint command should match CI and lefthook"
 grep -Fq 'Dependencies: `bash` (3.2+)' CONTRIBUTING.md || fail "documented Bash requirement should match README"
 
@@ -29,15 +31,15 @@ expected_spend_table='| Range | Color |
 | 90-99% | magenta |
 | 100%+ | white-hot |'
 spend_table=$(awk '
-    /id="spend-indicator"/ { in_section=1 }
+    /^## Spend indicator$/ { in_section=1 }
     in_section && /^\| Range \| Color \|$/ { capture=1 }
     capture && /^$/ { exit }
     capture { print }
 ' README.md)
 [ "$spend_table" = "$expected_spend_table" ] || fail "spend color guidance should match all 11 runtime tiers"
 
-expected_git_guidance='Repo/branch with status indicators — unstaged, staged, ahead/behind, stash presence'
-grep -Fxq "$expected_git_guidance" README.md || fail "Git guidance should describe the stash presence marker"
+expected_git_guidance='Repo and branch. `*` unstaged, `+` staged, `↑` ahead, `↓` behind, `$` stash present'
+grep -Fq "$expected_git_guidance" README.md || fail "Git guidance should describe the stash presence marker"
 if grep -Fq 'stash count' README.md; then
     fail "Git guidance should not claim that the status line counts stashes"
 fi
@@ -54,7 +56,7 @@ expected_burst_table='| Range | Bar | Color |
 | 88-99% | █ -90m | bright magenta + countdown |
 | 100%+ | 🤑 -45m | limit + countdown |'
 burst_table=$(awk '
-    /id="burst-indicator"/ { in_section=1 }
+    /^## Burst indicator$/ { in_section=1 }
     in_section && /^\| Range \| Bar \| Color \|$/ { capture=1 }
     capture && /^$/ { exit }
     capture { print }
@@ -62,9 +64,9 @@ burst_table=$(awk '
 [ "$burst_table" = "$expected_burst_table" ] \
     || fail "burst guidance should distinguish the 88-99 and 100+ bar phases"
 
-grep -Fq 'On bar-display ticks, a dimmed countdown shows minutes until the 5-hour window resets whenever usage is 75%+ *or* the reset is under an hour away.' README.md \
-    || fail "burst guidance should scope countdowns to bar-display ticks"
-grep -Fq 'Raw-percent ticks omit the countdown.' README.md \
+grep -Fq 'While the bar is showing, a dimmed countdown gives the minutes until the 5-hour window resets once usage reaches 75% or the reset is under an hour away.' README.md \
+    || fail "burst guidance should scope countdowns to the bar phase"
+grep -Fq 'The raw percent has no countdown.' README.md \
     || fail "burst guidance should describe the tested raw-percent phase"
 
 expected_uninstall='curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/uninstall.sh | bash'
