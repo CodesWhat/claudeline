@@ -3,10 +3,18 @@
 
 set -e
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-DIM='\033[2m'
-NC='\033[0m'
+# Colors, only for a terminal that has not opted out
+if [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    DIM='\033[2m'
+    NC='\033[0m'
+else
+    RED=''
+    GREEN=''
+    DIM=''
+    NC=''
+fi
 
 CONFIGURED_CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 CLAUDE_DIR="$CONFIGURED_CLAUDE_DIR"
@@ -214,7 +222,7 @@ fi
 UNINSTALL_IN_PROGRESS=1
 if [ "$SETTINGS_NEEDS_UPDATE" -eq 1 ]; then
     if ! mv "$SETTINGS_TEMP" "$SETTINGS_TARGET_PATH"; then
-        echo -e "${RED}✗ Failed to publish settings.json${NC}" >&2
+        echo -e "${RED}✗ Failed to write settings.json${NC}" >&2
         exit 1
     fi
     SETTINGS_TEMP=""
@@ -235,7 +243,7 @@ UNINSTALL_IN_PROGRESS=0
 if [ "$SETTINGS_NEEDS_UPDATE" -eq 1 ]; then
     echo -e "${GREEN}✓${NC} Removed statusLine from $SETTINGS_PATH"
 elif [ "$SETTINGS_PRESENT" -eq 1 ] && [ "$SETTINGS_HAS_ENTRY" -eq 1 ]; then
-    echo -e "${DIM}Left statusLine unchanged: it is not the Claudeline command for this profile${NC}"
+    echo -e "${DIM}Left statusLine unchanged: it is not the claudeline command for this profile${NC}"
 elif [ "$SETTINGS_PRESENT" -eq 1 ]; then
     echo -e "${DIM}No statusLine entry in $SETTINGS_PATH${NC}"
 fi
@@ -248,4 +256,4 @@ while [ "$index" -lt "${#RUNTIME_PATHS[@]}" ]; do
     index=$((index + 1))
 done
 
-echo -e "${GREEN}✓ Claudeline uninstalled${NC}"
+echo -e "${GREEN}✓ claudeline uninstalled${NC}"

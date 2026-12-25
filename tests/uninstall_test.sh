@@ -222,7 +222,7 @@ assert_eq "$mismatch_before" "$(<"$mismatch_profile/settings.json")" \
     "mismatched statusLine is preserved byte-for-byte"
 assert_eq '640' "$(file_mode "$mismatch_profile/settings.json")" \
     "mismatched statusLine mode is preserved"
-grep -Fq 'Left statusLine unchanged: it is not the Claudeline command for this profile' \
+grep -Fq 'Left statusLine unchanged: it is not the claudeline command for this profile' \
     "$mismatch_root/output" || fail "mismatched statusLine preservation is reported"
 assert_runtime_removed "$mismatch_profile"
 
@@ -241,7 +241,7 @@ if ! run_uninstaller "$noncommand_profile" "$noncommand_root/home" "$noncommand_
 fi
 assert_eq "$noncommand_before" "$(<"$noncommand_profile/settings.json")" \
     "non-command statusLine is preserved byte-for-byte"
-grep -Fq 'Left statusLine unchanged: it is not the Claudeline command for this profile' \
+grep -Fq 'Left statusLine unchanged: it is not the claudeline command for this profile' \
     "$noncommand_root/output" || fail "non-command statusLine preservation is reported"
 assert_runtime_removed "$noncommand_profile"
 

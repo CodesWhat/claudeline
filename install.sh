@@ -1,17 +1,27 @@
 #!/bin/bash
-# Claude Code Statusline Installer
+# claudeline installer
 # Usage: curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/install.sh | bash
 
 set -e
 
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-CYAN='\033[0;36m'
-DIM='\033[2m'
-BOLD='\033[1m'
-NC='\033[0m'
+# Colors, only for a terminal that has not opted out
+if [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[1;33m'
+    CYAN='\033[0;36m'
+    DIM='\033[2m'
+    BOLD='\033[1m'
+    NC='\033[0m'
+else
+    RED=''
+    GREEN=''
+    YELLOW=''
+    CYAN=''
+    DIM=''
+    BOLD=''
+    NC=''
+fi
 
 REPO_URL="https://raw.githubusercontent.com/CodesWhat/claudeline/main"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
@@ -47,7 +57,7 @@ THEMES_LIB_SHA256="f21602fa7efc871559503d668ebf2df20de395e6560ca56beb918b6fb631c
 
 echo -e "${CYAN}${BOLD}"
 echo "  ╭──────────────────────────────────────╮"
-echo "  │   Claude Code Statusline Installer   │"
+echo "  │         claudeline installer         │"
 echo "  ╰──────────────────────────────────────╯"
 echo -e "${NC}"
 
@@ -61,14 +71,14 @@ for cmd in jq git curl perl; do
 done
 
 if [ -n "$MISSING" ]; then
-    echo -e "${RED}✗ Missing required dependencies:${BOLD}$MISSING${NC}"
-    echo ""
-    echo -e "  Install with:"
+    echo -e "${RED}✗ Missing required dependencies:${BOLD}$MISSING${NC}" >&2
+    echo "" >&2
+    echo -e "  Install with:" >&2
     if [[ "$OSTYPE" == "darwin"* ]]; then
-        echo -e "    ${DIM}brew install$MISSING${NC}"
+        echo -e "    ${DIM}brew install$MISSING${NC}" >&2
     else
-        echo -e "    ${DIM}sudo apt install$MISSING${NC}  ${DIM}# Debian/Ubuntu${NC}"
-        echo -e "    ${DIM}sudo dnf install$MISSING${NC}  ${DIM}# Fedora${NC}"
+        echo -e "    ${DIM}sudo apt install$MISSING${NC}  ${DIM}# Debian/Ubuntu${NC}" >&2
+        echo -e "    ${DIM}sudo dnf install$MISSING${NC}  ${DIM}# Fedora${NC}" >&2
     fi
     exit 1
 fi
@@ -77,14 +87,14 @@ echo -e "${GREEN}✓${NC} All dependencies found"
 # Reject unsafe destination types before creating directories or downloading.
 for directory in "$CLAUDE_DIR" "$CLAUDE_LIB_DIR"; do
     if { [ -e "$directory" ] || [ -L "$directory" ]; } && [ ! -d "$directory" ]; then
-        echo -e "${RED}✗ Install directory is not a directory: $directory${NC}"
+        echo -e "${RED}✗ Install directory is not a directory: $directory${NC}" >&2
         exit 1
     fi
 done
 
 for destination in "$SCRIPT_PATH" "$THEMES_LIB_PATH" "$DISPLAY_LIB_PATH" "$USAGE_LIB_PATH"; do
     if [ -L "$destination" ] || { [ -e "$destination" ] && [ ! -f "$destination" ]; }; then
-        echo -e "${RED}✗ Runtime destination is not a regular file: $destination${NC}"
+        echo -e "${RED}✗ Runtime destination is not a regular file: $destination${NC}" >&2
         exit 1
     fi
 done
@@ -96,17 +106,17 @@ if [ -L "$SETTINGS_PATH" ]; then
         exit 1 unless defined $path;
         print $path;
     ' "$SETTINGS_PATH") || [ ! -f "$SETTINGS_TARGET_PATH" ]; then
-        echo -e "${RED}✗ settings.json symlink target must be a readable regular file: $SETTINGS_PATH${NC}"
+        echo -e "${RED}✗ settings.json symlink target must be a readable regular file: $SETTINGS_PATH${NC}" >&2
         exit 1
     fi
 elif [ -e "$SETTINGS_PATH" ] && [ ! -f "$SETTINGS_PATH" ]; then
-    echo -e "${RED}✗ settings.json must be a regular file: $SETTINGS_PATH${NC}"
+    echo -e "${RED}✗ settings.json must be a regular file: $SETTINGS_PATH${NC}" >&2
     exit 1
 fi
 SETTINGS_BACKUP_PATH="$SETTINGS_TARGET_PATH.backup"
 if { [ -e "$SETTINGS_BACKUP_PATH" ] || [ -L "$SETTINGS_BACKUP_PATH" ]; } \
     && [ ! -f "$SETTINGS_BACKUP_PATH" ] && [ ! -L "$SETTINGS_BACKUP_PATH" ]; then
-    echo -e "${RED}✗ settings.json.backup must be a regular file or symlink: $SETTINGS_BACKUP_PATH${NC}"
+    echo -e "${RED}✗ settings.json.backup must be a regular file or symlink: $SETTINGS_BACKUP_PATH${NC}" >&2
     exit 1
 fi
 
@@ -128,7 +138,7 @@ STATUSLINE_CONFIG=$(jq -cn --arg command "$STATUSLINE_COMMAND" '{
 }')
 
 stage_dir=$(mktemp -d "${TMPDIR:-/tmp}/claudeline-install.XXXXXX") || {
-    echo -e "${RED}✗ Failed to create staging directory${NC}"
+    echo -e "${RED}✗ Failed to create staging directory${NC}" >&2
     exit 1
 }
 INSTALL_IN_PROGRESS=0
@@ -156,13 +166,13 @@ download_stage_file() {
         $sha->addfile($fh);
         print $sha->hexdigest;
     ' "$staged_path"); then
-        echo -e "${RED}✗ Failed to compute checksum for $rel_path${NC}"
+        echo -e "${RED}✗ Failed to compute checksum for $rel_path${NC}" >&2
         return 1
     fi
     if [ "$actual_sha" != "$expected_sha" ]; then
-        echo -e "${RED}✗ Checksum mismatch for $rel_path${NC}"
-        echo -e "  ${DIM}expected:${NC} $expected_sha"
-        echo -e "  ${DIM}actual:  ${NC} $actual_sha"
+        echo -e "${RED}✗ Checksum mismatch for $rel_path${NC}" >&2
+        echo -e "  ${DIM}expected:${NC} $expected_sha" >&2
+        echo -e "  ${DIM}actual:  ${NC} $actual_sha" >&2
         return 1
     fi
     chmod "$mode" "$staged_path"
@@ -278,7 +288,7 @@ prepare_settings_files() {
     if [ -f "$SETTINGS_TARGET_PATH" ]; then
         SETTINGS_HAD_ORIGINAL=1
         if ! cp -p "$SETTINGS_TARGET_PATH" "$SETTINGS_ORIGINAL_PATH"; then
-            echo -e "${RED}✗ Failed to preserve existing settings.json${NC}"
+            echo -e "${RED}✗ Failed to preserve existing settings.json${NC}" >&2
             return 1
         fi
     fi
@@ -286,13 +296,13 @@ prepare_settings_files() {
     if [ -e "$SETTINGS_BACKUP_PATH" ] || [ -L "$SETTINGS_BACKUP_PATH" ]; then
         SETTINGS_BACKUP_HAD_ORIGINAL=1
         if ! cp -Pp "$SETTINGS_BACKUP_PATH" "$SETTINGS_BACKUP_ORIGINAL_PATH"; then
-            echo -e "${RED}✗ Failed to preserve existing settings.json.backup${NC}"
+            echo -e "${RED}✗ Failed to preserve existing settings.json.backup${NC}" >&2
             return 1
         fi
     fi
 
     if ! SETTINGS_REPLACEMENT_TEMP=$(mktemp "$SETTINGS_TARGET_PATH.XXXXXX"); then
-        echo -e "${RED}✗ Failed to stage replacement settings.json${NC}"
+        echo -e "${RED}✗ Failed to stage replacement settings.json${NC}" >&2
         return 1
     fi
     if [ "$SETTINGS_HAD_ORIGINAL" -eq 1 ]; then
@@ -301,27 +311,27 @@ prepare_settings_files() {
             | .statusLine = ($sl
                 + (if ($ri | type) == "number" and $ri >= 1 then {refreshInterval: $ri} else {} end))' \
             "$SETTINGS_TARGET_PATH" > "$SETTINGS_REPLACEMENT_TEMP"; then
-            echo -e "${RED}✗ Existing settings.json is not valid JSON${NC}"
+            echo -e "${RED}✗ Existing settings.json is not valid JSON${NC}" >&2
             return 1
         fi
     elif ! jq -n --argjson sl "$STATUSLINE_CONFIG" '{statusLine: $sl}' \
         > "$SETTINGS_REPLACEMENT_TEMP"; then
-        echo -e "${RED}✗ Failed to create replacement settings.json${NC}"
+        echo -e "${RED}✗ Failed to create replacement settings.json${NC}" >&2
         return 1
     fi
     if ! jq -e . "$SETTINGS_REPLACEMENT_TEMP" >/dev/null \
         || ! chmod 600 "$SETTINGS_REPLACEMENT_TEMP"; then
-        echo -e "${RED}✗ Failed to validate replacement settings.json${NC}"
+        echo -e "${RED}✗ Failed to validate replacement settings.json${NC}" >&2
         return 1
     fi
 
     if [ "$SETTINGS_HAD_ORIGINAL" -eq 1 ]; then
         if ! SETTINGS_BACKUP_TEMP=$(mktemp "$SETTINGS_BACKUP_PATH.XXXXXX"); then
-            echo -e "${RED}✗ Failed to stage settings.json.backup${NC}"
+            echo -e "${RED}✗ Failed to stage settings.json.backup${NC}" >&2
             return 1
         fi
         if ! cp -p "$SETTINGS_TARGET_PATH" "$SETTINGS_BACKUP_TEMP"; then
-            echo -e "${RED}✗ Failed to stage settings.json.backup${NC}"
+            echo -e "${RED}✗ Failed to stage settings.json.backup${NC}" >&2
             return 1
         fi
     fi
@@ -342,7 +352,7 @@ activate_installation() {
     INSTALL_IN_PROGRESS=1
     while [ "$index" -lt "${#RUNTIME_TARGETS[@]}" ]; do
         if ! mv "${RUNTIME_SOURCES[$index]}" "${RUNTIME_TARGETS[$index]}"; then
-            echo -e "${RED}✗ Failed to activate runtime files${NC}"
+            echo -e "${RED}✗ Failed to install the claudeline files${NC}" >&2
             return 1
         fi
         index=$((index + 1))
@@ -350,13 +360,13 @@ activate_installation() {
 
     if [ "$SETTINGS_HAD_ORIGINAL" -eq 1 ]; then
         if ! replace_backup_path; then
-            echo -e "${RED}✗ Failed to publish settings.json.backup${NC}"
+            echo -e "${RED}✗ Failed to write settings.json.backup${NC}" >&2
             return 1
         fi
         SETTINGS_BACKUP_TEMP=""
     fi
     if ! mv "$SETTINGS_REPLACEMENT_TEMP" "$SETTINGS_TARGET_PATH"; then
-        echo -e "${RED}✗ Failed to publish settings.json${NC}"
+        echo -e "${RED}✗ Failed to write settings.json${NC}" >&2
         return 1
     fi
     SETTINGS_REPLACEMENT_TEMP=""
@@ -369,14 +379,14 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # Download statusline runtime files
-echo -e "${DIM}Downloading statusline runtime...${NC}"
+echo -e "${DIM}Downloading claudeline...${NC}"
 if download_stage_file "statusline.sh" 700 "$STATUSLINE_SHA256" \
     && download_stage_file "lib/statusline_themes.sh" 600 "$THEMES_LIB_SHA256" \
     && download_stage_file "lib/statusline_display.sh" 600 "$DISPLAY_LIB_SHA256" \
     && download_stage_file "lib/statusline_usage.sh" 600 "$USAGE_LIB_SHA256"; then
     :
 else
-    echo -e "${RED}✗ Failed to download statusline runtime files${NC}"
+    echo -e "${RED}✗ Failed to download claudeline${NC}" >&2
     exit 1
 fi
 
@@ -398,9 +408,9 @@ fi
 
 # Done!
 echo ""
-echo -e "${GREEN}${BOLD}✓ Installation complete!${NC}"
+echo -e "${GREEN}${BOLD}✓ claudeline installed${NC}"
 echo ""
-echo -e "  ${DIM}Restart Claude Code to see your new statusline.${NC}"
+echo -e "  ${DIM}Restart Claude Code to see your new status line.${NC}"
 echo ""
 echo -e "${CYAN}💭 ███░░░░░░░  ·  claudeline/main  ·  Claude Opus 5.5  ·  🧠high${NC}"
 echo -e "${DIM}    120K/400K  ·  ♨️→  ·  💥▃  ·  ⏱️ 45m${NC}"
