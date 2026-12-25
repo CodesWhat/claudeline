@@ -31,21 +31,21 @@
     120K/400K  ·  ♨️→  ·  💥▃  ·  ⏱️ 45m
 ```
 
-Each segment can be turned off by name with [`segments`](#configuration). When the terminal is too narrow, segments drop from the end of each line.
+To hide a segment, list the ones you want to keep in [`segments`](#configuration). When the terminal is too narrow, segments drop from the end of each line.
 
-| Segment | Line | Example | What it tells you |
-|---------|------|---------|-------------------|
-| `context` | 1 | `💭 ███░░░░░░░` | How full the session is against its auto-compact window. [Tiers](#context-bar) |
-| `git` | 1 | `claudeline/main*+↑1↓2$` | Repo and branch. `*` unstaged, `+` staged, `↑` ahead, `↓` behind, `$` stash present |
-| `model` | 1 | `Claude Opus 5.5` | Active model |
-| `effort` | 1 | `🧠high` | Thinking level: `🌱low`, `💭med`, `🧠high`, `⚡xhi` or `🔥max`. `💭think` when thinking is on without one of those levels |
-| `spend` | 1 | `💰 63%` | Share of a monthly spend limit used, when your account has one. [Details](#spend-indicator) |
-| `tokens` | 2 | `120K/400K` | Tokens in context and the auto-compact window |
-| `pace` | 2 | `♨️→` | Weekly usage against an even pace, and which way it's heading. [Details](#smart-pace-indicator) |
-| `burst` | 2 | `💥▃` | 5-hour rate limit used. [Details](#burst-indicator) |
-| `duration` | 2 | `⏱️ 45m` | Session time |
-| `stale` | 2 | `🆕 →2.1.340` | A different Claude Code version is installed than the one running. Restart to pick it up |
-| `cache` | 2 | `♻️ 4m` | Time left on the prompt cache. Yellow under two minutes, hidden once it expires |
+| Segment | Example | What it tells you |
+|---------|---------|-------------------|
+| `context` | `💭 ███░░░░░░░` | How full the session is against its auto-compact window. [Tiers](#context-bar) |
+| `git` | `api/main*+↑1↓2$` | Repo and branch. `*` unstaged, `+` staged, `↑` ahead, `↓` behind, `$` stash present |
+| `model` | `Claude Opus 5.5` | Active model |
+| `effort` | `🧠high` | Thinking level: `🌱low`, `💭med`, `🧠high`, `⚡xhi` or `🔥max`. `💭think` when thinking is on without one of those levels |
+| `spend` | `💰 63%` | Share of a monthly spend limit used, when your account has one. [Details](#spend-indicator) |
+| `tokens` | `120K/400K` | Tokens in context and the auto-compact window |
+| `pace` | `♨️→` | Weekly usage against an even pace, and which way it's heading. [Details](#smart-pace-indicator) |
+| `burst` | `💥▃` | 5-hour rate limit used. [Details](#burst-indicator) |
+| `duration` | `⏱️ 45m` | Session time |
+| `stale` | `🆕 →2.1.340` | A different Claude Code version is installed than the one running. Restart to pick it up |
+| `cache` | `♻️ 4m` | Time left on the prompt cache. Yellow under two minutes, hidden once it expires |
 
 ## Quick start
 
