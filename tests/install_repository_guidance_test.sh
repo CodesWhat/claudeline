@@ -15,6 +15,10 @@ expected_lint=$(sed -n 's/^ *run: \(shellcheck .*\)$/\1/p' .github/workflows/ci.
 [ -n "$expected_lint" ] || fail "CI should run shellcheck"
 grep -Fq "run: $expected_lint" lefthook.yml || fail "lefthook lint command should match CI"
 grep -Fxq "$expected_lint" CONTRIBUTING.md || fail "documented lint command should match CI and lefthook"
+test_command='bash scripts/run-tests.sh'
+grep -Fq "run: $test_command" lefthook.yml || fail "lefthook pre-push should use the test runner"
+grep -Fq "run: $test_command" .github/workflows/ci.yml || fail "CI should use the test runner"
+grep -Fxq "$test_command" CONTRIBUTING.md || fail "documented test command should use the test runner"
 grep -Fq 'Dependencies: `bash` (3.2+)' CONTRIBUTING.md || fail "documented Bash requirement should match README"
 
 expected_spend_table='| Range | Color |

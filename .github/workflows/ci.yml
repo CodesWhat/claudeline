@@ -55,8 +55,4 @@ jobs:
         timeout-minutes: 5
         env:
           CI: true
-        run: |
-          for f in tests/*.sh; do
-            echo "--- Running $f ---"
-            bash "$f" || { echo "FAIL: $f"; exit 1; }
-          done
+        run: bash scripts/run-tests.sh

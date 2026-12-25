@@ -14,7 +14,7 @@ Dependencies: `bash` (3.2+), `jq`, `git`, `perl` (5.14+).
 ## Running tests
 
 ```bash
-for f in tests/*.sh; do bash "$f" || exit 1; done
+bash scripts/run-tests.sh
 ```
 
 ## Linting
