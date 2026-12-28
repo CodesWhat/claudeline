@@ -106,16 +106,43 @@ assert_eq "🙂<arrow>" "$REPLY" "get_smart_pace_indicator reaches the comfortab
 get_smart_pace_indicator 1 1596160 1000000
 assert_eq "👌<arrow>" "$REPLY" "get_smart_pace_indicator reaches the on-pace tier"
 
-get_smart_pace_indicator 5 1578880 1000000
+get_smart_pace_indicator 10 1552960 1000000
 assert_eq "♨️<arrow>" "$REPLY" "get_smart_pace_indicator reaches the warming tier"
 
-get_smart_pace_indicator 2 1596160 1000000
+get_smart_pace_indicator 10 1561600 1000000
 assert_eq "🥵<arrow>" "$REPLY" "get_smart_pace_indicator reaches the hot tier"
 
-get_smart_pace_indicator 3 1596160 1000000
+get_smart_pace_indicator 10 1574560 1000000
 assert_eq "🔥<arrow>" "$REPLY" "get_smart_pace_indicator reaches the very-hot tier"
 
-get_smart_pace_indicator 4 1596160 1000000
+get_smart_pace_indicator 10 1587520 1000000
 assert_eq "🚨<arrow>" "$REPLY" "get_smart_pace_indicator reaches the alarm tier"
+
+get_smart_pace_indicator 1 1603000 1000000
+assert_eq "👌<arrow>" "$REPLY" "get_smart_pace_indicator does not warn on 1% at 30 minutes"
+
+get_smart_pace_indicator 2 1597600 1000000
+assert_eq "👌<arrow>" "$REPLY" "get_smart_pace_indicator does not warn on 2% at 2 hours"
+
+get_smart_pace_indicator 1 1604500 1000000
+assert_eq "👌<arrow>" "$REPLY" "get_smart_pace_indicator does not warn on 1% at 5 minutes"
+
+get_smart_pace_indicator 9 1601200 1000000
+assert_eq "👌<arrow>" "$REPLY" "get_smart_pace_indicator does not warn on 9% at 1 hour"
+
+get_smart_pace_indicator 10 1601200 1000000
+assert_eq "🚨<arrow>" "$REPLY" "get_smart_pace_indicator still warns on 10% at 1 hour"
+
+get_smart_pace_indicator 0 1603000 1000000
+assert_eq "👌<arrow>" "$REPLY" "get_smart_pace_indicator keeps 0% at 30 minutes on pace"
+
+get_smart_pace_indicator 5 1345600 1000000
+assert_eq "🙂<arrow>" "$REPLY" "get_smart_pace_indicator keeps the cool side below 10% at day 3"
+
+get_smart_pace_indicator 50 1302400 1000000
+assert_eq "👌<arrow>" "$REPLY" "get_smart_pace_indicator keeps 50% at day 3.5 on pace"
+
+get_smart_pace_indicator 91 1233280 1000000
+assert_eq "🚨<arrow>" "$REPLY" "get_smart_pace_indicator keeps alarming on 91% with 2.7 days left"
 
 printf 'ok\n'

@@ -142,6 +142,8 @@ There are two signals, and the worse one wins.
 
 Above 1.0 is over pace and below 1.0 is under. Pressure climbs faster when little budget is left. At 91% on Monday 8pm with a Thursday 1pm reset, burn rate is 1.48 (🥵) but pressure is 4.29 (🚨), because 9% has to last 2.7 days.
 
+Until you've used 10% of the week, burn rate can't raise a warning, because a percent or two early on says little.
+
 The emoji is the pace and the arrow is the trend, so `👌→` is on pace and stable, and `🔥↑` is hot and getting hotter. At 100% it shows the time until reset: `🚨 -1.2d`.
 
 <details>

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.2.6] - 2026-12-27
+
+### Fixed
+- Using 1% or 2% in the first hours of a week no longer sets off the 🚨 or 🥵 weekly pace warning. Pace warnings now start at 10% used.
+
 ## [2.2.5] - 2026-12-24
 
 ### Fixed
