@@ -70,7 +70,12 @@ assert_eq " -1m" "$(reset_suffix_case 0)" "format_pace_reset_suffix never render
 
 assert_eq "0|10000|10000|" "$(signals_case 50 _ 1000000)" "calculate_pace_signals keeps default values without reset data"
 assert_eq "503200|12173|10000| -1.2d" "$(signals_case 100 1108000 1000000)" "calculate_pace_signals derives week start, burn rate, and reset suffix"
-assert_eq "974080|11666|10075| -6.7d" "$(signals_case 5 1578880 1000000)" "calculate_pace_signals derives pressure when budget remains"
+assert_eq "974080|10000|10075| -6.7d" "$(signals_case 5 1578880 1000000)" "calculate_pace_signals derives pressure when budget remains"
+assert_eq "998200|10000|10070| -6.9d" "$(signals_case 1 1603000 1000000)" "calculate_pace_signals caps early burn rate at an even pace"
+assert_eq "999700|10000|10095| -6.9d" "$(signals_case 1 1604500 1000000)" "calculate_pace_signals caps burn rate in the first minutes of a week"
+assert_eq "999700|0|9995| -6.9d" "$(signals_case 0 1604500 1000000)" "calculate_pace_signals keeps a zero burn rate in the first minutes of a week"
+assert_eq "996400|10000|10923| -6.9d" "$(signals_case 9 1601200 1000000)" "calculate_pace_signals caps burn rate just below the minimum usage"
+assert_eq "996400|167865|11044| -6.9d" "$(signals_case 10 1601200 1000000)" "calculate_pace_signals leaves burn rate uncapped from the minimum usage"
 
 assert_eq "❄️" "$(emoji_case 2999)" "pace_emoji_for_rate reaches the cold tier"
 assert_eq "🧊" "$(emoji_case 3000)" "pace_emoji_for_rate reaches the cool tier"

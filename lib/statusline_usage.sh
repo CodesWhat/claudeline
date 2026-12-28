@@ -3,6 +3,9 @@
 SECONDS_PER_DAY=${SECONDS_PER_DAY:-86400}
 SECONDS_PER_WEEK=${SECONDS_PER_WEEK:-$((7 * SECONDS_PER_DAY))}
 TREND_HISTORY_MAX_AGE=${TREND_HISTORY_MAX_AGE:-$SECONDS_PER_DAY}
+# Weekly usage arrives in whole percents, so below this there is too little
+# data for the burn rate to raise a warning.
+PACE_MIN_USAGE_PCT=10
 
 if ! declare -F is_sentinel_value >/dev/null 2>&1; then
     is_sentinel_value() {
@@ -1008,6 +1011,9 @@ calculate_pace_signals() {
                 calc_burn_rate_x10k=100000
             else
                 calc_burn_rate_x10k=0
+            fi
+            if [ "$pct" -lt "$PACE_MIN_USAGE_PCT" ] && [ "$calc_burn_rate_x10k" -gt 10000 ]; then
+                calc_burn_rate_x10k=10000
             fi
 
             remaining=$((100 - pct))
